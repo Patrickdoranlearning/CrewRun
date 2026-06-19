@@ -1038,16 +1038,28 @@ export function billableVisits(
     .map(joinSite);
 }
 
-/** Generate an invoice + one line per billable visit. Returns the joined invoice. */
+/**
+ * Generate an invoice + one line per billable visit. Returns the joined invoice.
+ * `excludeVisitIds` drops those visits from the invoice only, and `overrides`
+ * tweaks a line's description/amount for this invoice only — the visits stay
+ * `done` in the schedule and (if excluded) remain billable on a future invoice.
+ */
 export function generateInvoice(input: {
   customerId: string;
   start: string;
   end: string;
+  excludeVisitIds?: string[];
+  overrides?: Record<string, { description?: string; amount?: number }>;
 }): InvoiceWithLines {
   const data = getData();
-  const lines = billableVisits(input.customerId, input.start, input.end);
+  const excluded = new Set(input.excludeVisitIds ?? []);
+  const overrides = input.overrides ?? {};
+  const lines = billableVisits(input.customerId, input.start, input.end).filter(
+    (v) => !excluded.has(v.id),
+  );
   const invId = uid('inv');
-  const total = lines.reduce((sum, v) => sum + (v.charge_amount ?? 0), 0);
+  const amountFor = (v: VisitWithSite) => overrides[v.id]?.amount ?? v.charge_amount ?? 0;
+  const total = lines.reduce((sum, v) => sum + amountFor(v), 0);
 
   const invoice: Invoice = {
     id: invId,
@@ -1063,8 +1075,9 @@ export function generateInvoice(input: {
     id: uid('il'),
     invoice_id: invId,
     visit_id: v.id,
-    description: `${v.site?.name ?? 'Site'} — visit ${v.date}`,
-    amount: v.charge_amount ?? 0,
+    description:
+      overrides[v.id]?.description?.trim() || `${v.site?.name ?? 'Site'} — visit ${v.date}`,
+    amount: amountFor(v),
   }));
 
   data.invoices.push(invoice);

@@ -53,3 +53,83 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+/* A line removed from the invoice (still in the schedule). */
+.removed td:not(:last-child) {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.rowBtn {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  border-radius: var(--radius);
+  padding: 0.2rem 0.55rem;
+  font-size: 0.78rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.rowBtn:hover {
+  border-color: var(--green);
+  color: var(--green-hover);
+}
+
+.note {
+  margin: 0.6rem 0 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+/* Editable line-item inputs. */
+.lineInput {
+  width: 100%;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: var(--radius);
+  padding: 0.3rem 0.4rem;
+  font: inherit;
+  color: var(--ink);
+}
+.lineInput:hover:not(:disabled) {
+  border-color: var(--line);
+}
+.lineInput:focus {
+  outline: none;
+  border-color: var(--green);
+  background: var(--bg);
+}
+
+.amtCell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  justify-content: flex-end;
+}
+.amtPrefix {
+  color: var(--muted);
+}
+.amtInput {
+  width: 5.5rem;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: var(--radius);
+  padding: 0.3rem 0.4rem;
+  font: inherit;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.amtInput:hover:not(:disabled) {
+  border-color: var(--line);
+}
+.amtInput:focus {
+  outline: none;
+  border-color: var(--green);
+  background: var(--bg);
+}
+.lineInput:disabled,
+.amtInput:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
+}

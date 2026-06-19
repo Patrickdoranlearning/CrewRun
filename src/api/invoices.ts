@@ -59,12 +59,18 @@ export function useGenerateInvoice() {
       customerId: string;
       start: string;
       end: string;
+      /** Visits to drop from this invoice (stay billable; schedule untouched). */
+      excludeVisitIds?: string[];
+      /** Per-visit description/amount overrides for this invoice only. */
+      overrides?: Record<string, { description?: string; amount?: number }>;
     }): Promise<InvoiceWithLines> => {
       if (isDemoMode()) return generateInvoice(input);
       const { data, error } = await supabase.rpc('generate_invoice', {
         p_customer_id: input.customerId,
         p_start: input.start,
         p_end: input.end,
+        p_exclude_visit_ids: input.excludeVisitIds ?? [],
+        p_overrides: input.overrides ?? {},
       });
       if (error) throw error;
       return data as InvoiceWithLines;
