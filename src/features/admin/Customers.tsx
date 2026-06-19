@@ -34,6 +34,7 @@ export function Customers() {
       id: editing.id,
       name: editing.name.trim(),
       contact: editing.contact ?? null,
+      email: (editing.email ?? '').trim() || null,
     });
     setEditing(null);
   }
@@ -128,6 +129,16 @@ export function Customers() {
                   value={editing.contact ?? ''}
                   onChange={(e) => setEditing({ ...editing, contact: e.target.value })}
                   placeholder="e.g. Mary O’Connor · 086 123 4567"
+                />
+              </Field>
+            </div>
+            <div className={styles.formFull}>
+              <Field label="Invoice email" hint="Where invoices and reports are sent">
+                <Input
+                  type="email"
+                  value={editing.email ?? ''}
+                  onChange={(e) => setEditing({ ...editing, email: e.target.value })}
+                  placeholder="accounts@example.ie"
                 />
               </Field>
             </div>

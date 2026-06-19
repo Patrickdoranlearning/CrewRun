@@ -5,6 +5,7 @@ import { useZones } from '../../api/zones';
 import { Badge, Button, EmptyState, Notice, Textarea } from '../../components/ui';
 import { ZoneMap } from '../../components/map';
 import { fmtMins, longDate } from '../../lib/dates';
+import { eur } from '../../lib/money';
 import { navigateUrl } from '../../lib/navigate';
 import styles from './JobDetail.module.css';
 
@@ -77,6 +78,30 @@ export function JobDetail() {
             <span>{site.address}</span>
           </div>
         )}
+        {site?.eircode && (
+          <div className={styles.metaRow}>
+            <span className={styles.metaLabel}>Eircode</span>
+            <span>{site.eircode}</span>
+          </div>
+        )}
+        {site?.w3w && (
+          <div className={styles.metaRow}>
+            <span className={styles.metaLabel}>what3words</span>
+            <a
+              href={`https://what3words.com/${site.w3w}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              ///{site.w3w}
+            </a>
+          </div>
+        )}
+        {visit.charge_amount > 0 && (
+          <div className={styles.metaRow}>
+            <span className={styles.metaLabel}>Charge</span>
+            <span>{eur(visit.charge_amount)}</span>
+          </div>
+        )}
         <div className={styles.metaRow}>
           <span className={styles.metaLabel}>Stop</span>
           <span>#{visit.sequence} in the run</span>
@@ -84,14 +109,26 @@ export function JobDetail() {
       </div>
 
       {canNavigate ? (
-        <a
-          className={styles.navBtn}
-          href={navigateUrl(site!.lat as number, site!.lng as number, site?.name ?? undefined)}
-          target="_blank"
-          rel="noreferrer"
-        >
-          🧭 Navigate
-        </a>
+        <div className={styles.navRow}>
+          <a
+            className={styles.navBtn}
+            href={navigateUrl(site!.lat as number, site!.lng as number, site?.name ?? undefined)}
+            target="_blank"
+            rel="noreferrer"
+          >
+            🧭 Navigate
+          </a>
+          {site?.w3w && (
+            <a
+              className={styles.navBtnAlt}
+              href={`https://what3words.com/${site.w3w}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              ///{site.w3w}
+            </a>
+          )}
+        </div>
       ) : (
         <Notice tone="info">No location set for this site yet.</Notice>
       )}

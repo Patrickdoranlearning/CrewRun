@@ -4,11 +4,21 @@
 // It is intentionally framework-free (no React) so the api/* hooks can call
 // into it the same way they'd call Supabase.
 
-import type { Crew, Customer, Site, SiteZone, Visit, ZoneType } from '../lib/types';
+import type {
+  Crew,
+  Customer,
+  Invoice,
+  InvoiceLine,
+  Site,
+  SiteZone,
+  Visit,
+  ZoneType,
+} from '../lib/types';
 
-// Bumped to v3 for Wave 2 (drawn zones now persist alongside visits).
-// Old v1/v2 localStorage won't collide.
-const STORAGE_KEY = 'crewrun.demo.v3';
+// Bumped to v4 for Wave 3 (money layer: site prices, visit charges, invoices).
+// Reference data (crews/customers/sites) re-seeds with the new fields; user
+// data (visits, zones, invoices) persists. Old v1/v2/v3 keys won't collide.
+const STORAGE_KEY = 'crewrun.demo.v4';
 
 export interface DemoData {
   crews: Crew[];
@@ -16,6 +26,8 @@ export interface DemoData {
   sites: Site[];
   site_zones: SiteZone[];
   visits: Visit[];
+  invoices: Invoice[];
+  invoice_lines: InvoiceLine[];
 }
 
 const NOW = '2026-01-01T09:00:00.000Z';
@@ -84,24 +96,28 @@ export function seedData(): DemoData {
       id: 'cust-greenfields',
       name: 'Greenfields Estates',
       contact: 'Mary O’Connor · 086 123 4567',
+      email: 'accounts@greenfieldsestates.ie',
       created_at: NOW,
     },
     {
       id: 'cust-kildare-cc',
       name: 'Kildare County Council',
       contact: 'Parks Dept · parks@kildarecoco.ie',
+      email: 'parks@kildarecoco.ie',
       created_at: NOW,
     },
     {
       id: 'cust-carton',
       name: 'Carton Demesne Management',
       contact: 'Liam Brennan · 045 998 877',
+      email: 'liam.brennan@cartondemesne.ie',
       created_at: NOW,
     },
     {
       id: 'cust-maynooth-uni',
       name: 'Maynooth University',
       contact: 'Grounds Office · grounds@mu.ie',
+      email: 'grounds@mu.ie',
       created_at: NOW,
     },
   ];
@@ -116,6 +132,9 @@ export function seedData(): DemoData {
       lng: -6.6009,
       frequency_days: 7,
       default_duration_mins: 120,
+      price_per_visit: 120,
+      eircode: 'W23 F2H6',
+      w3w: 'lawn.crew.stripe',
       created_at: NOW,
     },
     {
@@ -127,6 +146,9 @@ export function seedData(): DemoData {
       lng: -6.5664,
       frequency_days: 14,
       default_duration_mins: 150,
+      price_per_visit: 110,
+      eircode: 'W23 A0H6',
+      w3w: 'grand.house.front',
       created_at: NOW,
     },
     {
@@ -138,6 +160,9 @@ export function seedData(): DemoData {
       lng: -6.5395,
       frequency_days: 14,
       default_duration_mins: 90,
+      price_per_visit: 75,
+      eircode: 'W23 V970',
+      w3w: 'castle.green.estate',
       created_at: NOW,
     },
     {
@@ -149,6 +174,9 @@ export function seedData(): DemoData {
       lng: -6.4889,
       frequency_days: 21,
       default_duration_mins: 60,
+      price_per_visit: 55,
+      eircode: 'W23 X291',
+      w3w: 'park.river.walk',
       created_at: NOW,
     },
     {
@@ -160,6 +188,9 @@ export function seedData(): DemoData {
       lng: -6.6694,
       frequency_days: 21,
       default_duration_mins: 90,
+      price_per_visit: 80,
+      eircode: 'W91 KX02',
+      w3w: 'town.park.naas',
       created_at: NOW,
     },
     {
@@ -171,6 +202,9 @@ export function seedData(): DemoData {
       lng: -6.6669,
       frequency_days: 14,
       default_duration_mins: 45,
+      price_per_visit: 45,
+      eircode: 'W91 T2X4',
+      w3w: 'canal.green.bank',
       created_at: NOW,
     },
     {
@@ -182,6 +216,9 @@ export function seedData(): DemoData {
       lng: -6.6847,
       frequency_days: 14,
       default_duration_mins: 60,
+      price_per_visit: 50,
+      eircode: 'W91 PX03',
+      w3w: 'village.main.green',
       created_at: NOW,
     },
     {
@@ -193,6 +230,9 @@ export function seedData(): DemoData {
       lng: -6.6708,
       frequency_days: 10,
       default_duration_mins: 50,
+      price_per_visit: 48,
+      eircode: 'W23 H6Y8',
+      w3w: 'harbour.lawn.kilcock',
       created_at: NOW,
     },
     {
@@ -204,6 +244,9 @@ export function seedData(): DemoData {
       lng: -6.5921,
       frequency_days: 14,
       default_duration_mins: 75,
+      price_per_visit: 65,
+      eircode: 'W23 R8P5',
+      w3w: 'mill.harbour.field',
       created_at: NOW,
     },
     {
@@ -215,6 +258,9 @@ export function seedData(): DemoData {
       lng: -6.6101,
       frequency_days: 21,
       default_duration_mins: 40,
+      price_per_visit: 35,
+      eircode: 'W23 KF52',
+      w3w: 'verge.straffan.road',
       created_at: NOW,
     },
   ];
@@ -346,6 +392,7 @@ export function seedData(): DemoData {
       est_duration_mins: site.default_duration_mins,
       status,
       notes,
+      charge_amount: site.price_per_visit,
       created_at: NOW,
     };
   };
@@ -376,7 +423,136 @@ export function seedData(): DemoData {
     v('seed-18', 'site-celbridge', 'crew-b', 4, 2),
   ];
 
-  return { crews, customers, sites, site_zones, visits };
+  // --- Historical completed visits (money layer) --------------------------
+  // So the analytics dashboard has real revenue across weeks/months and the
+  // invoicing screen has completed visits to bill. `daysAgo` is relative to
+  // today; these land in prior weeks. All 'done', charge from the site price.
+  let hist = 0;
+  const h = (site_id: string, crew_id: string, daysAgo: number): Visit => {
+    const site = sites.find((s) => s.id === site_id)!;
+    hist += 1;
+    return {
+      id: `seed-h${hist}`,
+      site_id,
+      crew_id,
+      date: toISODate(daysAgoDate(daysAgo)),
+      sequence: 1,
+      est_duration_mins: site.default_duration_mins,
+      status: 'done',
+      notes: null,
+      charge_amount: site.price_per_visit,
+      created_at: NOW,
+    };
+  };
+
+  const history: Visit[] = [
+    // Last week
+    h('site-maynooth-uni', 'crew-a', 7),
+    h('site-carton', 'crew-a', 7),
+    h('site-naas', 'crew-b', 8),
+    h('site-celbridge', 'crew-a', 9),
+    h('site-kilcock', 'crew-c', 10),
+    h('site-sallins', 'crew-b', 11),
+    // 2–3 weeks ago
+    h('site-maynooth-uni', 'crew-a', 14),
+    h('site-clane', 'crew-c', 15),
+    h('site-leixlip', 'crew-b', 16),
+    h('site-maynooth-town', 'crew-a', 18),
+    h('site-straffan', 'crew-c', 21),
+    h('site-carton', 'crew-b', 22),
+    // ~1 month ago — billed on the seeded "paid" invoice (Greenfields)
+    h('site-celbridge', 'crew-a', 30),
+    h('site-leixlip', 'crew-b', 33),
+    h('site-kilcock', 'crew-c', 36),
+    h('site-maynooth-town', 'crew-a', 38),
+    // 2 months ago — earlier-in-year revenue
+    h('site-naas', 'crew-b', 60),
+    h('site-maynooth-uni', 'crew-a', 62),
+    h('site-clane', 'crew-c', 65),
+  ];
+
+  const allVisits = [...visits, ...history];
+
+  // --- Seed invoices: one PAID (Greenfields, last month), one DRAFT --------
+  // The paid invoice bills the ~1-month-ago Greenfields completed visits.
+  const greenfieldsBilled = history.filter((vi) => {
+    const s = sites.find((x) => x.id === vi.site_id);
+    return s?.customer_id === 'cust-greenfields' && vi.date < toISODate(daysAgoDate(28));
+  });
+  const paidTotal = greenfieldsBilled.reduce((sum, vi) => sum + vi.charge_amount, 0);
+
+  const invoices: Invoice[] = [
+    {
+      id: 'inv-seed-paid',
+      customer_id: 'cust-greenfields',
+      period_start: toISODate(daysAgoDate(45)),
+      period_end: toISODate(daysAgoDate(28)),
+      total: paidTotal,
+      status: 'paid',
+      created_at: daysAgoDate(26).toISOString(),
+      sent_at: daysAgoDate(25).toISOString(),
+    },
+    {
+      id: 'inv-seed-draft',
+      customer_id: 'cust-kildare-cc',
+      period_start: toISODate(daysAgoDate(21)),
+      period_end: toISODate(daysAgoDate(1)),
+      total: 0, // filled below from its lines
+      status: 'draft',
+      created_at: daysAgoDate(2).toISOString(),
+      sent_at: null,
+    },
+  ];
+
+  const invoice_lines: InvoiceLine[] = greenfieldsBilled.map((vi) => {
+    const s = sites.find((x) => x.id === vi.site_id)!;
+    return {
+      id: `il-${vi.id}`,
+      invoice_id: 'inv-seed-paid',
+      visit_id: vi.id,
+      description: `${s.name} — visit ${vi.date}`,
+      amount: vi.charge_amount,
+    };
+  });
+
+  // Draft invoice: bill Kildare CC completed visits in the last 3 weeks.
+  const kildareBilled = history.filter((vi) => {
+    const s = sites.find((x) => x.id === vi.site_id);
+    return (
+      s?.customer_id === 'cust-kildare-cc' &&
+      vi.date >= toISODate(daysAgoDate(21)) &&
+      vi.date <= toISODate(daysAgoDate(1))
+    );
+  });
+  for (const vi of kildareBilled) {
+    const s = sites.find((x) => x.id === vi.site_id)!;
+    invoice_lines.push({
+      id: `il-${vi.id}`,
+      invoice_id: 'inv-seed-draft',
+      visit_id: vi.id,
+      description: `${s.name} — visit ${vi.date}`,
+      amount: vi.charge_amount,
+    });
+  }
+  invoices[1].total = kildareBilled.reduce((sum, vi) => sum + vi.charge_amount, 0);
+
+  return {
+    crews,
+    customers,
+    sites,
+    site_zones,
+    visits: allVisits,
+    invoices,
+    invoice_lines,
+  };
+}
+
+/** A Date `n` days before today, at local noon. */
+function daysAgoDate(n: number): Date {
+  const d = new Date();
+  d.setHours(12, 0, 0, 0);
+  d.setDate(d.getDate() - n);
+  return d;
 }
 
 function load(): DemoData {
@@ -390,8 +566,9 @@ function load(): DemoData {
     }
     const parsed = JSON.parse(raw) as Partial<DemoData>;
     // Reference data (crews/customers/sites) re-seeds so the demo stays
-    // meaningful as the shape evolves; user-created visits AND drawn zones
-    // persist (Wave 2 lets the boss draw + save zones).
+    // meaningful as the shape evolves; user data (visits, drawn zones,
+    // invoices + their lines) persists. Invoices reference visit IDs, so they
+    // ride along with the persisted visits to stay coherent.
     return {
       crews: fresh.crews,
       customers: fresh.customers,
@@ -400,6 +577,12 @@ function load(): DemoData {
         ? (parsed.site_zones as SiteZone[])
         : fresh.site_zones,
       visits: Array.isArray(parsed.visits) ? (parsed.visits as Visit[]) : fresh.visits,
+      invoices: Array.isArray(parsed.invoices)
+        ? (parsed.invoices as Invoice[])
+        : fresh.invoices,
+      invoice_lines: Array.isArray(parsed.invoice_lines)
+        ? (parsed.invoice_lines as InvoiceLine[])
+        : fresh.invoice_lines,
     };
   } catch {
     const seeded = seedData();
@@ -413,7 +596,12 @@ function save(data: DemoData): void {
   try {
     localStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify({ visits: data.visits, site_zones: data.site_zones }),
+      JSON.stringify({
+        visits: data.visits,
+        site_zones: data.site_zones,
+        invoices: data.invoices,
+        invoice_lines: data.invoice_lines,
+      }),
     );
   } catch {
     // Storage full / unavailable — keep running with in-memory copy only.

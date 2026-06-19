@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 import { isDemoMode } from '../lib/demoMode';
 import {
+  changeVisitCharge,
   changeVisitDuration,
   daySummary,
   deleteVisit,
@@ -100,6 +101,8 @@ export interface PlanVisitInput {
   crewId: string;
   date: string;
   durationMins?: number;
+  /** Money layer: € charge for this visit (defaults from the site). */
+  chargeAmount?: number;
   driveMins?: number;
   override?: boolean;
 }
@@ -120,6 +123,7 @@ export function usePlanVisit() {
           crewId: input.crewId,
           date: input.date,
           durationMins: input.durationMins,
+          chargeAmount: input.chargeAmount,
           driveMins: input.driveMins,
           override: input.override,
         });
@@ -129,6 +133,7 @@ export function usePlanVisit() {
         p_crew_id: input.crewId,
         p_date: input.date,
         p_duration: input.durationMins ?? null,
+        p_charge: input.chargeAmount ?? null,
         p_override: input.override ?? false,
       });
       if (error) throw error;
@@ -208,6 +213,18 @@ export function useChangeVisitDuration() {
     mutationFn: async (input: { visitId: string; mins: number }) => {
       if (isDemoMode()) return changeVisitDuration(input.visitId, input.mins);
       throw new Error('Edit duration is demo-only for now.');
+    },
+    onSuccess: () => invalidateBoard(qc),
+  });
+}
+
+/** Change a visit's € charge (money layer). */
+export function useChangeVisitCharge() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { visitId: string; amount: number }) => {
+      if (isDemoMode()) return changeVisitCharge(input.visitId, input.amount);
+      throw new Error('Edit charge is demo-only for now.');
     },
     onSuccess: () => invalidateBoard(qc),
   });

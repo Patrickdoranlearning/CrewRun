@@ -48,6 +48,24 @@ export function Planner() {
 
   const [addCtx, setAddCtx] = useState<{ crewId?: string; date?: string } | null>(null);
   const [pendingMove, setPendingMove] = useState<PendingMove | null>(null);
+  const [query, setQuery] = useState('');
+
+  // Phase 11: free-text filter by client name, site name, or Eircode/postcode.
+  const q = query.trim().toLowerCase();
+  function matchesQuery(v: VisitWithSite): boolean {
+    if (!q) return true;
+    const hay = [
+      v.site?.name,
+      v.site?.customer_name,
+      v.site?.eircode,
+      v.site?.address,
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+    return hay.includes(q);
+  }
+  const matchCount = (range.data ?? []).filter(matchesQuery).length;
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -67,7 +85,8 @@ export function Planner() {
   }, [range.data]);
 
   function laneVisits(crewId: string, date: string): VisitWithSite[] {
-    return byLane.get(`${crewId}|${date}`) ?? [];
+    const all = byLane.get(`${crewId}|${date}`) ?? [];
+    return q ? all.filter(matchesQuery) : all;
   }
 
   function onDragEnd(e: DragEndEvent) {
@@ -154,6 +173,30 @@ export function Planner() {
           <Button onClick={() => setAddCtx({})}>+ Add visit</Button>
         </div>
       </header>
+
+      <div className={styles.searchBar}>
+        <input
+          className={styles.search}
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Filter visits by client, site or Eircode…"
+          aria-label="Filter visits"
+        />
+        {q && (
+          <span className={styles.searchCount}>
+            {matchCount} match{matchCount === 1 ? '' : 'es'}
+            <button
+              type="button"
+              className={styles.searchClear}
+              onClick={() => setQuery('')}
+              aria-label="Clear filter"
+            >
+              Clear
+            </button>
+          </span>
+        )}
+      </div>
 
       {loading && <p className={styles.muted}>Loading the week…</p>}
 

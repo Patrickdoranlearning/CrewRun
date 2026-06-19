@@ -10,6 +10,8 @@ import { Customers } from './features/admin/Customers';
 import { CustomerDetail } from './features/admin/CustomerDetail';
 import { Sites } from './features/admin/Sites';
 import { Crews } from './features/admin/Crews';
+import { Analytics } from './features/admin/Analytics';
+import { Invoices } from './features/admin/Invoices';
 import { TodayRun } from './features/run/TodayRun';
 import { JobDetail } from './features/run/JobDetail';
 
@@ -58,6 +60,8 @@ export default function App() {
           <Route path="customers/:customerId" element={<CustomerDetail />} />
           <Route path="sites" element={<Sites />} />
           <Route path="crews" element={<Crews />} />
+          <Route path="analytics" element={<Analytics />} />
+          <Route path="invoices" element={<Invoices />} />
         </Route>
 
         {/* Crew area — mobile shell */}

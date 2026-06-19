@@ -4,7 +4,9 @@ import { CSS } from '@dnd-kit/utilities';
 import type { VisitWithSite } from '../../lib/types';
 import { Badge } from '../../components/ui';
 import { fmtMins } from '../../lib/dates';
+import { eur } from '../../lib/money';
 import {
+  useChangeVisitCharge,
   useChangeVisitDuration,
   useDeleteVisit,
   useMarkVisit,
@@ -29,6 +31,7 @@ export function VisitCard({
 
   const [menuOpen, setMenuOpen] = useState(false);
   const changeDuration = useChangeVisitDuration();
+  const changeCharge = useChangeVisitCharge();
   const del = useDeleteVisit();
   const mark = useMarkVisit();
 
@@ -49,6 +52,16 @@ export function VisitCard({
     }
   }
 
+  function editCharge() {
+    setMenuOpen(false);
+    const next = window.prompt('Charge for this visit (€):', String(visit.charge_amount ?? 0));
+    if (next == null) return;
+    const amount = Number(next);
+    if (Number.isFinite(amount) && amount >= 0) {
+      changeCharge.mutate({ visitId: visit.id, amount });
+    }
+  }
+
   return (
     <div ref={setNodeRef} style={style} className={styles.visitCard}>
       <span
@@ -65,6 +78,7 @@ export function VisitCard({
         <div className={styles.visitName}>{visit.site?.name ?? 'Site'}</div>
         <div className={styles.visitMeta}>
           {fmtMins(visit.est_duration_mins)}
+          {visit.charge_amount > 0 && <> · {eur(visit.charge_amount)}</>}
           {visit.status !== 'planned' && (
             <>
               {' · '}
@@ -87,6 +101,7 @@ export function VisitCard({
             <div className={styles.menuBackdrop} onClick={() => setMenuOpen(false)} />
             <div className={styles.menu} role="menu">
               <button onClick={editDuration}>Change duration…</button>
+              <button onClick={editCharge}>Change charge…</button>
               <button
                 onClick={() => {
                   setMenuOpen(false);

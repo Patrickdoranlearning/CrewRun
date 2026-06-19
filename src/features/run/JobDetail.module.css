@@ -48,23 +48,45 @@
   flex: none;
 }
 
+.navRow {
+  display: flex;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
 .navBtn {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  width: 100%;
+  flex: 1;
   background: var(--green-cta);
   color: #fff;
   font-weight: 700;
   padding: 0.95rem;
   border-radius: 10px;
-  margin-bottom: 1rem;
   font-size: 1rem;
 }
 .navBtn:hover {
   text-decoration: none;
   background: var(--green-hover);
+}
+.navBtnAlt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  background: #fff;
+  color: var(--charcoal);
+  border: 1px solid var(--line);
+  font-weight: 700;
+  padding: 0.95rem 1rem;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+.navBtnAlt:hover {
+  text-decoration: none;
+  background: var(--bg-alt);
 }
 
 .mapBlock {

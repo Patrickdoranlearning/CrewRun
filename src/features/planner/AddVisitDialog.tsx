@@ -28,6 +28,7 @@ export function AddVisitDialog({
   const [siteId, setSiteId] = useState('');
   const [date, setDate] = useState('');
   const [duration, setDuration] = useState(60);
+  const [charge, setCharge] = useState(0);
   const [result, setResult] = useState<PlanVisitResult | null>(null);
 
   // Reset form each time the dialog opens.
@@ -39,10 +40,13 @@ export function AddVisitDialog({
     setResult(null);
   }, [open, initialCrewId, initialDate, crews, sites]);
 
-  // Default duration follows the chosen site.
+  // Default duration + charge follow the chosen site.
   useEffect(() => {
     const s = sites.find((x) => x.id === siteId);
-    if (s) setDuration(s.default_duration_mins);
+    if (s) {
+      setDuration(s.default_duration_mins);
+      setCharge(s.price_per_visit);
+    }
   }, [siteId, sites]);
 
   async function submit(override: boolean) {
@@ -52,6 +56,7 @@ export function AddVisitDialog({
       crewId,
       date,
       durationMins: duration,
+      chargeAmount: charge,
       override,
     });
     setResult(r);
@@ -118,6 +123,17 @@ export function AddVisitDialog({
             step={5}
             value={duration}
             onChange={(e) => setDuration(Number(e.target.value))}
+          />
+        </Field>
+
+        <Field label="Charge (€)" hint="Defaults from the site price">
+          <input
+            className={styles.dateInput}
+            type="number"
+            min={0}
+            step={5}
+            value={charge}
+            onChange={(e) => setCharge(Number(e.target.value))}
           />
         </Field>
       </div>

@@ -37,10 +37,13 @@ export function SiteFormDialog({
         customer_id: lockedCustomerId ?? customers[0]?.id ?? '',
         name: '',
         address: '',
+        eircode: '',
+        w3w: '',
         lat: DEFAULT_LAT,
         lng: DEFAULT_LNG,
         frequency_days: 14,
         default_duration_mins: 60,
+        price_per_visit: 50,
       },
     );
   }, [open, initial, lockedCustomerId, customers]);
@@ -74,10 +77,13 @@ export function SiteFormDialog({
       customer_id: customerId as string,
       name: (form.name ?? '').trim(),
       address: form.address ?? null,
+      eircode: (form.eircode ?? '').trim() || null,
+      w3w: (form.w3w ?? '').trim().replace(/^\/+/, '') || null,
       lat: form.lat ?? DEFAULT_LAT,
       lng: form.lng ?? DEFAULT_LNG,
       frequency_days: form.frequency_days ?? 14,
       default_duration_mins: form.default_duration_mins ?? 60,
+      price_per_visit: form.price_per_visit ?? 0,
     });
     onClose();
   }
@@ -160,6 +166,36 @@ export function SiteFormDialog({
           </div>
         )}
 
+        <Field label="Eircode">
+          <Input
+            value={form.eircode ?? ''}
+            onChange={(e) => setForm({ ...form, eircode: e.target.value })}
+            placeholder="e.g. W23 F2H6"
+          />
+        </Field>
+        <Field
+          label="what3words"
+          hint={
+            (form.w3w ?? '').trim() ? (
+              <a
+                href={`https://what3words.com/${(form.w3w ?? '').trim().replace(/^\/+/, '')}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Open ///{(form.w3w ?? '').trim().replace(/^\/+/, '')}
+              </a>
+            ) : (
+              'e.g. filled.count.soap'
+            )
+          }
+        >
+          <Input
+            value={form.w3w ?? ''}
+            onChange={(e) => setForm({ ...form, w3w: e.target.value })}
+            placeholder="word.word.word"
+          />
+        </Field>
+
         <div className={styles.formFull}>
           <Field label="Location" hint="Drag the pin or click the map to fine-tune">
             <SiteMiniMap
@@ -204,6 +240,16 @@ export function SiteFormDialog({
             onChange={(e) =>
               setForm({ ...form, default_duration_mins: Number(e.target.value) })
             }
+          />
+        </Field>
+
+        <Field label="Price per visit (€)" hint="Defaults the charge on each visit">
+          <Input
+            type="number"
+            min={0}
+            step={5}
+            value={form.price_per_visit ?? 0}
+            onChange={(e) => setForm({ ...form, price_per_visit: Number(e.target.value) })}
           />
         </Field>
       </div>

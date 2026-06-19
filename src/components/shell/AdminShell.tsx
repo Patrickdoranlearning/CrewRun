@@ -9,6 +9,8 @@ const NAV = [
   { to: '/admin/customers', label: 'Customers', end: false },
   { to: '/admin/sites', label: 'Sites', end: false },
   { to: '/admin/crews', label: 'Crews', end: false },
+  { to: '/admin/analytics', label: 'Analytics', end: false },
+  { to: '/admin/invoices', label: 'Invoices', end: false },
 ];
 
 export function AdminShell({ children }: { children: ReactNode }) {

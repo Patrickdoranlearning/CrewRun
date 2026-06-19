@@ -1,0 +1,123 @@
+.page {
+  max-width: 960px;
+}
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+  flex-wrap: wrap;
+}
+.head h1 {
+  margin-bottom: 0.15rem;
+}
+.lede {
+  margin: 0;
+  color: var(--muted);
+}
+.muted {
+  color: var(--muted);
+}
+
+/* --- Summary + filters --------------------------------------------------- */
+
+.summary {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.85rem 1.1rem;
+  margin-bottom: 1.25rem;
+  flex-wrap: wrap;
+}
+.summaryItem {
+  display: flex;
+  flex-direction: column;
+}
+.summaryVal {
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 1.3rem;
+  color: var(--ink);
+}
+.summaryVal.paid {
+  color: var(--green-hover);
+}
+.summaryLabel {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.filters {
+  margin-left: auto;
+  display: flex;
+  gap: 0.3rem;
+  background: var(--bg-alt);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.2rem;
+}
+.filterBtn {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.3rem 0.8rem;
+  border-radius: 999px;
+}
+.filterActive {
+  background: var(--green);
+  color: #fff;
+}
+
+/* --- List ---------------------------------------------------------------- */
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.85rem 1rem;
+  flex-wrap: wrap;
+}
+.rowMain {
+  flex: 1;
+  min-width: 200px;
+}
+.rowTitle {
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.rowMeta {
+  color: var(--muted);
+  font-size: 0.82rem;
+  margin-top: 0.1rem;
+}
+.rowTotal {
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+.rowActions {
+  display: flex;
+  gap: 0.4rem;
+  flex: none;
+  flex-wrap: wrap;
+}

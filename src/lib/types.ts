@@ -36,6 +36,8 @@ export interface Customer {
   id: string;
   name: string;
   contact: string | null;
+  /** Recipient for invoices / reports (PLAN-EXPANSION §2). */
+  email: string | null;
   created_at: string;
 }
 
@@ -48,6 +50,12 @@ export interface Site {
   lng: number | null;
   frequency_days: number;
   default_duration_mins: number;
+  /** Money layer (Phase 7): what we charge per completed visit, € . */
+  price_per_visit: number;
+  /** Irish postcode. */
+  eircode: string | null;
+  /** what3words address (e.g. "filled.count.soap"), no API call needed. */
+  w3w: string | null;
   created_at: string;
 }
 
@@ -74,16 +82,51 @@ export interface Visit {
   est_duration_mins: number;
   status: VisitStatus;
   notes: string | null;
+  /** Money layer (Phase 7): defaults from site.price_per_visit at plan time, overridable. */
+  charge_amount: number;
   created_at: string;
 }
 
 /** Visit joined with its site (for run / planner lists). */
 export interface VisitWithSite extends Visit {
   site:
-    | (Pick<Site, 'id' | 'name' | 'address' | 'lat' | 'lng' | 'customer_id'> & {
+    | (Pick<
+        Site,
+        'id' | 'name' | 'address' | 'lat' | 'lng' | 'customer_id' | 'eircode' | 'w3w'
+      > & {
         customer_name?: string | null;
       })
     | null;
+}
+
+// --- Money layer (Phase 7): invoices ---------------------------------------
+
+export type InvoiceStatus = 'draft' | 'sent' | 'paid';
+
+export interface Invoice {
+  id: string;
+  customer_id: string;
+  period_start: string; // YYYY-MM-DD
+  period_end: string; // YYYY-MM-DD
+  total: number;
+  status: InvoiceStatus;
+  created_at: string;
+  sent_at: string | null;
+}
+
+export interface InvoiceLine {
+  id: string;
+  invoice_id: string;
+  visit_id: string;
+  description: string;
+  amount: number;
+}
+
+/** Invoice joined with its lines + customer name (for the invoice list / PDF). */
+export interface InvoiceWithLines extends Invoice {
+  customer_name: string | null;
+  customer_email: string | null;
+  lines: InvoiceLine[];
 }
 
 // --- Conflict engine result shapes ----------------------------------------
@@ -145,4 +188,34 @@ export interface OptimiseResult {
   source: 'osrm' | 'fallback';
   /** Optional round-trip route geometry (GeoJSON LineString coords) for display. */
   routeCoords?: [number, number][];
+}
+
+// --- Analytics (Phase 7) ---------------------------------------------------
+
+/** A named slice with a money + count total (revenue by crew / by customer). */
+export interface RevenueSlice {
+  id: string;
+  label: string;
+  colour?: string | null;
+  revenue: number;
+  visits: number;
+}
+
+/** One point on the revenue time-series (revenue by day). */
+export interface RevenuePoint {
+  date: string; // YYYY-MM-DD
+  label: string; // short display label e.g. "Mon 12"
+  revenue: number;
+  visits: number;
+}
+
+export interface AnalyticsSummary {
+  revenueWeek: number;
+  revenueMonth: number;
+  revenueYear: number;
+  visitsCompleted: number; // all-time completed
+  avgCharge: number; // avg charge per completed visit
+  byCrew: RevenueSlice[];
+  byCustomer: RevenueSlice[];
+  series: RevenuePoint[]; // last ~12 weeks of daily revenue
 }

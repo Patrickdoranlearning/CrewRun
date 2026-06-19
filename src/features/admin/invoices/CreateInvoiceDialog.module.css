@@ -1,0 +1,55 @@
+.controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.date {
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-size: 0.95rem;
+  width: 100%;
+}
+.date:focus {
+  outline: 2px solid var(--green);
+  outline-offset: -1px;
+  border-color: var(--green);
+}
+.muted {
+  color: var(--muted);
+}
+
+.tableWrap {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+.table th {
+  text-align: left;
+  background: var(--bg-alt);
+  color: var(--muted);
+  font-weight: 600;
+  padding: 0.5rem 0.7rem;
+  position: sticky;
+  top: 0;
+}
+.table td {
+  padding: 0.5rem 0.7rem;
+  border-top: 1px solid var(--line);
+}
+.table tfoot td {
+  font-weight: 700;
+  background: var(--bg-alt);
+}
+.right {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

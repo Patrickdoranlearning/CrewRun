@@ -3,11 +3,18 @@
 // plan_visit / mark_visit RPCs plus the list queries and admin CRUD.
 
 import type {
+  AnalyticsSummary,
   Crew,
   Customer,
   DaySummary,
+  Invoice,
+  InvoiceLine,
+  InvoiceStatus,
+  InvoiceWithLines,
   OptimiseResult,
   PlanVisitResult,
+  RevenuePoint,
+  RevenueSlice,
   Site,
   SiteZone,
   Visit,
@@ -16,6 +23,7 @@ import type {
 } from '../lib/types';
 import { getData, persist } from './store';
 import { optimiseStops } from '../lib/optimise';
+import { addDays, dayLabel, mondayOf, today } from '../lib/dates';
 
 function uid(prefix: string): string {
   return prefix + '-' + Math.random().toString(36).slice(2, 10);
@@ -58,6 +66,8 @@ function joinSite(v: Visit): VisitWithSite {
           lat: s.lat,
           lng: s.lng,
           customer_id: s.customer_id,
+          eircode: s.eircode,
+          w3w: s.w3w,
           customer_name: cust?.name ?? null,
         }
       : null,
@@ -113,6 +123,8 @@ export interface DemoPlanVisitInput {
   crewId: string;
   date: string;
   durationMins?: number;
+  /** Money layer: € charge for this visit. Defaults from site.price_per_visit. */
+  chargeAmount?: number;
   /** Wave 2 adds real drive time; for now defaults to 0. TODO: drive time. */
   driveMins?: number;
   override?: boolean;
@@ -200,6 +212,7 @@ export function planVisit(input: DemoPlanVisitInput): PlanVisitResult {
     est_duration_mins: duration,
     status: 'planned',
     notes: null,
+    charge_amount: input.chargeAmount ?? site?.price_per_visit ?? 0,
     created_at: new Date().toISOString(),
   };
 
@@ -379,6 +392,17 @@ export function changeVisitDuration(visitId: string, mins: number): { ok: true }
   return { ok: true };
 }
 
+/** Money layer: change a visit's € charge (overrides the site default). */
+export function changeVisitCharge(visitId: string, amount: number): { ok: true } {
+  const data = getData();
+  const v = data.visits.find((x) => x.id === visitId);
+  if (v) {
+    v.charge_amount = Math.max(0, Math.round(amount * 100) / 100);
+    persist();
+  }
+  return { ok: true };
+}
+
 export function deleteVisit(visitId: string): { ok: true } {
   const data = getData();
   const v = data.visits.find((x) => x.id === visitId);
@@ -503,6 +527,7 @@ export function upsertCustomer(input: Partial<Customer> & { name: string }): Cus
     if (c) {
       c.name = input.name;
       c.contact = input.contact ?? c.contact;
+      if (input.email !== undefined) c.email = input.email;
       return c;
     }
   }
@@ -510,6 +535,7 @@ export function upsertCustomer(input: Partial<Customer> & { name: string }): Cus
     id: uid('cust'),
     name: input.name,
     contact: input.contact ?? null,
+    email: input.email ?? null,
     created_at: new Date().toISOString(),
   };
   data.customers.push(created);
@@ -540,6 +566,9 @@ export function upsertSite(input: Partial<Site> & { customer_id: string; name: s
         lng: input.lng ?? s.lng,
         frequency_days: input.frequency_days ?? s.frequency_days,
         default_duration_mins: input.default_duration_mins ?? s.default_duration_mins,
+        price_per_visit: input.price_per_visit ?? s.price_per_visit,
+        eircode: input.eircode !== undefined ? input.eircode : s.eircode,
+        w3w: input.w3w !== undefined ? input.w3w : s.w3w,
       });
       return s;
     }
@@ -553,6 +582,9 @@ export function upsertSite(input: Partial<Site> & { customer_id: string; name: s
     lng: input.lng ?? -6.6,
     frequency_days: input.frequency_days ?? 14,
     default_duration_mins: input.default_duration_mins ?? 60,
+    price_per_visit: input.price_per_visit ?? 0,
+    eircode: input.eircode ?? null,
+    w3w: input.w3w ?? null,
     created_at: new Date().toISOString(),
   };
   data.sites.push(created);
@@ -599,6 +631,222 @@ export function deleteCrew(id: string): { ok: true } {
   const data = getData();
   data.crews = data.crews.filter((c) => c.id !== id);
   data.visits = data.visits.filter((v) => v.crew_id !== id);
+  persist();
+  return { ok: true };
+}
+
+// --- Analytics (Phase 7) --------------------------------------------------
+// All computed client-side from the store; the real path would be Postgres
+// aggregates (a `revenue_summary` view / RPC). TODO(real backend): replace the
+// in-memory rollups below with SQL aggregates so big histories stay fast.
+
+/**
+ * Roll up completed visits into the analytics dashboard's KPIs + chart data.
+ * Revenue = sum of `charge_amount` over visits with status 'done'.
+ */
+export function analyticsSummary(): AnalyticsSummary {
+  const { visits, sites, customers, crews } = getData();
+  const done = visits.filter((v) => v.status === 'done');
+
+  const todayISO = today();
+  const weekStart = mondayOf(todayISO);
+  const monthStart = todayISO.slice(0, 8) + '01';
+  const yearStart = todayISO.slice(0, 4) + '-01-01';
+
+  let revenueWeek = 0;
+  let revenueMonth = 0;
+  let revenueYear = 0;
+  let total = 0;
+
+  const crewMap = new Map<string, RevenueSlice>();
+  const custMap = new Map<string, RevenueSlice>();
+  const dayMap = new Map<string, { revenue: number; visits: number }>();
+
+  const siteById = new Map(sites.map((s) => [s.id, s]));
+  const custById = new Map(customers.map((c) => [c.id, c]));
+  const crewById = new Map(crews.map((c) => [c.id, c]));
+
+  for (const v of done) {
+    const amt = v.charge_amount ?? 0;
+    total += amt;
+    if (v.date >= weekStart) revenueWeek += amt;
+    if (v.date >= monthStart) revenueMonth += amt;
+    if (v.date >= yearStart) revenueYear += amt;
+
+    // By crew
+    const crew = crewById.get(v.crew_id);
+    const cKey = v.crew_id;
+    const cSlice = crewMap.get(cKey) ?? {
+      id: cKey,
+      label: crew?.name ?? 'Unknown crew',
+      colour: crew?.colour ?? null,
+      revenue: 0,
+      visits: 0,
+    };
+    cSlice.revenue += amt;
+    cSlice.visits += 1;
+    crewMap.set(cKey, cSlice);
+
+    // By customer (via site)
+    const site = siteById.get(v.site_id);
+    const custId = site?.customer_id ?? 'unknown';
+    const cust = custById.get(custId);
+    const custSlice = custMap.get(custId) ?? {
+      id: custId,
+      label: cust?.name ?? 'Unknown customer',
+      revenue: 0,
+      visits: 0,
+    };
+    custSlice.revenue += amt;
+    custSlice.visits += 1;
+    custMap.set(custId, custSlice);
+
+    // Daily series bucket
+    const dKey = v.date;
+    const bucket = dayMap.get(dKey) ?? { revenue: 0, visits: 0 };
+    bucket.revenue += amt;
+    bucket.visits += 1;
+    dayMap.set(dKey, bucket);
+  }
+
+  // Build a continuous daily series for the last ~12 weeks (84 days) so the
+  // chart has a clean x-axis even on empty days.
+  const series: RevenuePoint[] = [];
+  for (let i = 83; i >= 0; i--) {
+    const date = addDays(todayISO, -i);
+    const bucket = dayMap.get(date);
+    const { name, num } = dayLabel(date);
+    series.push({
+      date,
+      label: `${name} ${num}`,
+      revenue: bucket?.revenue ?? 0,
+      visits: bucket?.visits ?? 0,
+    });
+  }
+
+  const byCrew = [...crewMap.values()].sort((a, b) => b.revenue - a.revenue);
+  const byCustomer = [...custMap.values()].sort((a, b) => b.revenue - a.revenue);
+
+  return {
+    revenueWeek,
+    revenueMonth,
+    revenueYear,
+    visitsCompleted: done.length,
+    avgCharge: done.length ? total / done.length : 0,
+    byCrew,
+    byCustomer,
+    series,
+  };
+}
+
+// --- Invoicing (Phase 7) --------------------------------------------------
+// Demo creates invoices + lines in the store. The real path would be an RPC
+// (`generate_invoice`) + an edge function for server-side PDF render and a
+// `pdf_path` in storage. TODO(real backend): persist via Supabase, render PDF
+// server-side, email via Resend (PLAN-EXPANSION §"Hardest bits").
+
+function joinInvoice(inv: Invoice): InvoiceWithLines {
+  const data = getData();
+  const cust = data.customers.find((c) => c.id === inv.customer_id) ?? null;
+  const lines = data.invoice_lines.filter((l) => l.invoice_id === inv.id);
+  return {
+    ...inv,
+    customer_name: cust?.name ?? null,
+    customer_email: cust?.email ?? null,
+    lines,
+  };
+}
+
+/** All invoices, newest first, joined with customer + lines. */
+export function listInvoices(): InvoiceWithLines[] {
+  return [...getData().invoices]
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .map(joinInvoice);
+}
+
+export function getInvoice(id: string): InvoiceWithLines | null {
+  const inv = getData().invoices.find((i) => i.id === id);
+  return inv ? joinInvoice(inv) : null;
+}
+
+/**
+ * A customer's COMPLETED visits in [start, end] that aren't already on an
+ * invoice — the billable lines for a new invoice. Joined with site for display.
+ */
+export function billableVisits(
+  customerId: string,
+  start: string,
+  end: string,
+): VisitWithSite[] {
+  const data = getData();
+  const billed = new Set(data.invoice_lines.map((l) => l.visit_id));
+  const siteIds = new Set(
+    data.sites.filter((s) => s.customer_id === customerId).map((s) => s.id),
+  );
+  return data.visits
+    .filter(
+      (v) =>
+        v.status === 'done' &&
+        siteIds.has(v.site_id) &&
+        v.date >= start &&
+        v.date <= end &&
+        !billed.has(v.id),
+    )
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map(joinSite);
+}
+
+/** Generate an invoice + one line per billable visit. Returns the joined invoice. */
+export function generateInvoice(input: {
+  customerId: string;
+  start: string;
+  end: string;
+}): InvoiceWithLines {
+  const data = getData();
+  const lines = billableVisits(input.customerId, input.start, input.end);
+  const invId = uid('inv');
+  const total = lines.reduce((sum, v) => sum + (v.charge_amount ?? 0), 0);
+
+  const invoice: Invoice = {
+    id: invId,
+    customer_id: input.customerId,
+    period_start: input.start,
+    period_end: input.end,
+    total,
+    status: 'draft',
+    created_at: new Date().toISOString(),
+    sent_at: null,
+  };
+  const invLines: InvoiceLine[] = lines.map((v) => ({
+    id: uid('il'),
+    invoice_id: invId,
+    visit_id: v.id,
+    description: `${v.site?.name ?? 'Site'} — visit ${v.date}`,
+    amount: v.charge_amount ?? 0,
+  }));
+
+  data.invoices.push(invoice);
+  data.invoice_lines.push(...invLines);
+  persist();
+  return joinInvoice(invoice);
+}
+
+/** Mark an invoice draft / sent / paid (stamps sent_at when moving to sent). */
+export function setInvoiceStatus(id: string, status: InvoiceStatus): { ok: true } {
+  const data = getData();
+  const inv = data.invoices.find((i) => i.id === id);
+  if (inv) {
+    inv.status = status;
+    if (status === 'sent' && !inv.sent_at) inv.sent_at = new Date().toISOString();
+    persist();
+  }
+  return { ok: true };
+}
+
+export function deleteInvoice(id: string): { ok: true } {
+  const data = getData();
+  data.invoices = data.invoices.filter((i) => i.id !== id);
+  data.invoice_lines = data.invoice_lines.filter((l) => l.invoice_id !== id);
   persist();
   return { ok: true };
 }

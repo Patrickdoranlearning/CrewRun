@@ -29,6 +29,45 @@
   flex-wrap: wrap;
 }
 
+/* --- Search / filter bar (Phase 11) ------------------------------------- */
+
+.searchBar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.search {
+  flex: 1;
+  max-width: 420px;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.9rem;
+  background: #fff;
+}
+.search:focus {
+  outline: 2px solid var(--green);
+  outline-offset: -1px;
+  border-color: var(--green);
+}
+.searchCount {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.searchClear {
+  border: none;
+  background: transparent;
+  color: var(--green-hover);
+  font-weight: 600;
+  font-size: 0.8rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 /* --- Week board ---------------------------------------------------------- */
 
 .board {
