@@ -1,155 +1,238 @@
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
+import {
+  DndContext,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core';
+import type { DragEndEvent } from '@dnd-kit/core';
 import { useCrews } from '../../api/crews';
 import { useSites } from '../../api/sites';
-import { usePlanVisit, useRun } from '../../api/visits';
-import type { PlanVisitResult } from '../../lib/types';
-import { Button } from '../../components/ui/Button';
+import {
+  useMoveVisit,
+  useReorderVisit,
+  useVisitsInRange,
+} from '../../api/visits';
+import type { PlanVisitResult, VisitWithSite } from '../../lib/types';
+import { Button, Dialog, Notice } from '../../components/ui';
+import {
+  addDays,
+  dayLabel,
+  mondayOf,
+  today,
+  weekDays,
+  weekRangeLabel,
+} from '../../lib/dates';
+import { CrewLane } from './CrewLane';
+import { AddVisitDialog } from './AddVisitDialog';
 import styles from './Planner.module.css';
 
-function today(): string {
-  return new Date().toISOString().slice(0, 10);
+interface PendingMove {
+  visitId: string;
+  toCrewId: string;
+  toDate: string;
+  result: PlanVisitResult;
 }
 
 export function Planner() {
   const crews = useCrews();
   const sites = useSites();
 
-  const [crewId, setCrewId] = useState<string>('');
-  const [siteId, setSiteId] = useState<string>('');
-  const [date, setDate] = useState<string>(today());
-  const [duration, setDuration] = useState<number>(60);
-  const [notice, setNotice] = useState<PlanVisitResult | null>(null);
+  const [monday, setMonday] = useState<string>(() => mondayOf(today()));
+  const days = useMemo(() => weekDays(monday), [monday]);
+  const range = useVisitsInRange(days[0], days[days.length - 1]);
 
-  const run = useRun(crewId || null, date);
-  const planVisit = usePlanVisit();
+  const reorder = useReorderVisit();
+  const move = useMoveVisit();
 
-  // Default selections once data loads.
-  useEffect(() => {
-    if (!crewId && crews.data && crews.data.length > 0) setCrewId(crews.data[0].id);
-  }, [crews.data, crewId]);
-  useEffect(() => {
-    if (!siteId && sites.data && sites.data.length > 0) setSiteId(sites.data[0].id);
-  }, [sites.data, siteId]);
+  const [addCtx, setAddCtx] = useState<{ crewId?: string; date?: string } | null>(null);
+  const [pendingMove, setPendingMove] = useState<PendingMove | null>(null);
 
-  async function submit(override: boolean) {
-    if (!crewId || !siteId) return;
-    setNotice(null);
-    const result = await planVisit.mutateAsync({
-      siteId,
-      crewId,
-      date,
-      durationMins: duration,
-      override,
-    });
-    setNotice(result);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+  );
+
+  // Index visits by crew+date for quick lane lookups.
+  const byLane = useMemo(() => {
+    const map = new Map<string, VisitWithSite[]>();
+    for (const v of range.data ?? []) {
+      const key = `${v.crew_id}|${v.date}`;
+      const arr = map.get(key) ?? [];
+      arr.push(v);
+      map.set(key, arr);
+    }
+    for (const arr of map.values()) arr.sort((a, b) => a.sequence - b.sequence);
+    return map;
+  }, [range.data]);
+
+  function laneVisits(crewId: string, date: string): VisitWithSite[] {
+    return byLane.get(`${crewId}|${date}`) ?? [];
   }
 
-  const isBlock = notice && !notice.ok && 'block' in notice;
-  const isWarn = notice && !notice.ok && 'warn' in notice;
+  function onDragEnd(e: DragEndEvent) {
+    const { active, over } = e;
+    if (!over) return;
+    const dragged = active.data.current?.visit as VisitWithSite | undefined;
+    if (!dragged) return;
+
+    const overData = over.data.current as
+      | { type: 'visit'; visit: VisitWithSite }
+      | { type: 'lane'; crewId: string; date: string }
+      | undefined;
+
+    // Determine destination lane + an optional target visit to insert before.
+    let toCrewId = dragged.crew_id;
+    let toDate = dragged.date;
+    let targetVisitId: string | null = null;
+
+    if (overData?.type === 'visit') {
+      toCrewId = overData.visit.crew_id;
+      toDate = overData.visit.date;
+      targetVisitId = overData.visit.id;
+    } else if (overData?.type === 'lane') {
+      toCrewId = overData.crewId;
+      toDate = overData.date;
+      targetVisitId = null;
+    } else {
+      return;
+    }
+
+    const sameLane = toCrewId === dragged.crew_id && toDate === dragged.date;
+
+    if (sameLane) {
+      if (targetVisitId === dragged.id) return;
+      reorder.mutate({ visitId: dragged.id, targetVisitId });
+      return;
+    }
+
+    // Cross-lane: re-run conflict checks via moveVisit.
+    move
+      .mutateAsync({ visitId: dragged.id, toCrewId, toDate })
+      .then((result) => {
+        if (!result.ok) {
+          setPendingMove({ visitId: dragged.id, toCrewId, toDate, result });
+        }
+      });
+  }
+
+  function confirmMove() {
+    if (!pendingMove) return;
+    move
+      .mutateAsync({
+        visitId: pendingMove.visitId,
+        toCrewId: pendingMove.toCrewId,
+        toDate: pendingMove.toDate,
+        override: true,
+      })
+      .finally(() => setPendingMove(null));
+  }
+
+  const isThisWeek = monday === mondayOf(today());
+  const loading = crews.isLoading || sites.isLoading || range.isLoading;
 
   return (
-    <div>
+    <div className={styles.page}>
       <header className={styles.head}>
-        <h1>Planner</h1>
-        <p className={styles.lede}>Plan a visit and check for conflicts before it hits the board.</p>
+        <div>
+          <h1>Planner</h1>
+          <p className={styles.lede}>{weekRangeLabel(monday)}</p>
+        </div>
+        <div className={styles.weekNav}>
+          <Button variant="secondary" onClick={() => setMonday(addDays(monday, -7))}>
+            ‹ Prev
+          </Button>
+          <Button
+            variant={isThisWeek ? 'primary' : 'secondary'}
+            onClick={() => setMonday(mondayOf(today()))}
+          >
+            This week
+          </Button>
+          <Button variant="secondary" onClick={() => setMonday(addDays(monday, 7))}>
+            Next ›
+          </Button>
+          <Button onClick={() => setAddCtx({})}>+ Add visit</Button>
+        </div>
       </header>
 
-      <section className={styles.panel}>
-        <div className={styles.row}>
-          <label className={styles.field}>
-            Crew
-            <select value={crewId} onChange={(e) => setCrewId(e.target.value)}>
-              {crews.data?.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
+      {loading && <p className={styles.muted}>Loading the week…</p>}
 
-          <label className={styles.field}>
-            Date
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          </label>
-
-          <label className={styles.field}>
-            Site
-            <select value={siteId} onChange={(e) => setSiteId(e.target.value)}>
-              {sites.data?.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className={styles.field}>
-            Duration (mins)
-            <input
-              type="number"
-              min={5}
-              step={5}
-              value={duration}
-              onChange={(e) => setDuration(Number(e.target.value))}
-            />
-          </label>
-
-          <div className={styles.action}>
-            <Button
-              onClick={() => void submit(false)}
-              disabled={planVisit.isPending || !crewId || !siteId}
-            >
-              {planVisit.isPending ? 'Checking…' : 'Plan visit'}
-            </Button>
+      {!loading && (
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragEnd={onDragEnd}
+        >
+          <div className={styles.board}>
+            {days.map((date) => {
+              const { name, num } = dayLabel(date);
+              const isToday = date === today();
+              return (
+                <section
+                  key={date}
+                  className={`${styles.dayCol} ${isToday ? styles.dayToday : ''}`}
+                >
+                  <div className={styles.dayHead}>
+                    <span className={styles.dayName}>{name}</span>
+                    <span className={styles.dayNum}>{num}</span>
+                  </div>
+                  <div className={styles.lanes}>
+                    {crews.data?.map((crew) => (
+                      <CrewLane
+                        key={crew.id}
+                        crew={crew}
+                        date={date}
+                        visits={laneVisits(crew.id, date)}
+                        onAdd={() => setAddCtx({ crewId: crew.id, date })}
+                      />
+                    ))}
+                  </div>
+                </section>
+              );
+            })}
           </div>
-        </div>
+        </DndContext>
+      )}
 
-        {isBlock && notice && !notice.ok && (
-          <div className={`${styles.notice} ${styles.block}`}>
-            <strong>Blocked.</strong> {notice.message}
-          </div>
-        )}
+      <AddVisitDialog
+        open={addCtx !== null}
+        onClose={() => setAddCtx(null)}
+        crews={crews.data ?? []}
+        sites={sites.data ?? []}
+        initialCrewId={addCtx?.crewId}
+        initialDate={addCtx?.date}
+      />
 
-        {isWarn && notice && !notice.ok && (
-          <div className={`${styles.notice} ${styles.warn}`}>
-            <strong>Heads up.</strong> {notice.message}
-            <div className={styles.warnActions}>
-              <Button variant="secondary" onClick={() => void submit(true)}>
-                Override &amp; plan anyway
+      <Dialog
+        open={pendingMove !== null}
+        onClose={() => setPendingMove(null)}
+        title={
+          pendingMove && !pendingMove.result.ok && pendingMove.result.kind === 'block'
+            ? 'Move blocked'
+            : 'Confirm move'
+        }
+        footer={
+          pendingMove && !pendingMove.result.ok && pendingMove.result.kind === 'warn' ? (
+            <>
+              <Button variant="secondary" onClick={() => setPendingMove(null)}>
+                Cancel
               </Button>
-            </div>
-          </div>
+              <Button onClick={confirmMove}>Move anyway</Button>
+            </>
+          ) : (
+            <Button onClick={() => setPendingMove(null)}>OK</Button>
+          )
+        }
+      >
+        {pendingMove && !pendingMove.result.ok && (
+          <Notice
+            tone={pendingMove.result.kind === 'block' ? 'block' : 'warn'}
+            title={pendingMove.result.kind === 'block' ? 'Blocked.' : 'Heads up.'}
+          >
+            {pendingMove.result.message}
+          </Notice>
         )}
-
-        {notice && notice.ok && (
-          <div className={`${styles.notice} ${styles.ok}`}>Visit added to the run.</div>
-        )}
-
-        {planVisit.isError && (
-          <div className={`${styles.notice} ${styles.block}`}>
-            {(planVisit.error as Error).message}
-          </div>
-        )}
-      </section>
-
-      <section className={styles.panel}>
-        <h2 className={styles.runTitle}>Run for this crew / day</h2>
-        {run.isLoading && <p className={styles.muted}>Loading…</p>}
-        {run.data && run.data.length === 0 && (
-          <p className={styles.muted}>No visits planned yet.</p>
-        )}
-        <ol className={styles.run}>
-          {run.data?.map((v) => (
-            <li key={v.id} className={styles.stop}>
-              <span className={styles.seq}>{v.sequence}</span>
-              <span className={styles.stopName}>{v.site?.name ?? v.site_id}</span>
-              <span className={styles.stopMeta}>
-                {v.est_duration_mins} min · {v.status}
-              </span>
-            </li>
-          ))}
-        </ol>
-      </section>
+      </Dialog>
     </div>
   );
 }

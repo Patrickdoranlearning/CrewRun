@@ -1,6 +1,6 @@
 // Hand-written domain types for the spine.
 // Replace/augment with Supabase-generated types (`supabase gen types typescript`)
-// once the project exists. Kept minimal — only what Phase 0/1 touches.
+// once the project exists.
 
 export type Role = 'admin' | 'crew';
 export type VisitStatus = 'planned' | 'done' | 'skipped';
@@ -44,6 +44,20 @@ export interface Site {
   created_at: string;
 }
 
+/**
+ * Map zone for a site — Wave 2 wires up drawing. Kept here so the data shape is
+ * exercised now (one sample seeded). `geojson` is a stringified GeoJSON Feature.
+ */
+export interface SiteZone {
+  id: string;
+  site_id: string;
+  type: ZoneType;
+  geojson: string;
+  label: string | null;
+  notes: string | null;
+  created_at: string;
+}
+
 export interface Visit {
   id: string;
   site_id: string;
@@ -58,11 +72,52 @@ export interface Visit {
 
 /** Visit joined with its site (for run / planner lists). */
 export interface VisitWithSite extends Visit {
-  site: Pick<Site, 'id' | 'name' | 'address' | 'lat' | 'lng'> | null;
+  site:
+    | (Pick<Site, 'id' | 'name' | 'address' | 'lat' | 'lng' | 'customer_id'> & {
+        customer_name?: string | null;
+      })
+    | null;
 }
 
-/** Shape returned by the plan_visit RPC. */
+// --- Conflict engine result shapes ----------------------------------------
+
+/** Extra context the UI can render alongside a warning. */
+export interface ConflictDetail {
+  /** Rule 3: the date of the clashing visit and how many days apart. */
+  otherDate?: string;
+  daysApart?: number;
+  frequencyDays?: number;
+  /** Rule 4: minutes already booked, this job, the cap. */
+  bookedMins?: number;
+  jobMins?: number;
+  driveMins?: number;
+  workingDayMins?: number;
+}
+
 export type PlanVisitResult =
   | { ok: true; visit: Visit }
-  | { ok: false; block: string; message: string }
-  | { ok: false; warn: string; message: string };
+  | {
+      ok: false;
+      kind: 'block';
+      code: 'site_already_scheduled';
+      message: string;
+    }
+  | {
+      ok: false;
+      kind: 'warn';
+      code: 'visited_too_soon' | 'day_overloaded';
+      message: string;
+      detail: ConflictDetail;
+    };
+
+/** Totals for one crew on one date — drives the day-total bar. */
+export interface DaySummary {
+  crewId: string;
+  date: string;
+  jobMins: number;
+  driveMins: number; // Wave 2 fills this in; 0 for now.
+  totalMins: number;
+  count: number;
+  workingDayMins: number;
+  overloaded: boolean;
+}

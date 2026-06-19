@@ -1,0 +1,27 @@
+.empty {
+  background: var(--bg-alt);
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  padding: 2rem 1.25rem;
+  text-align: center;
+  color: var(--muted);
+}
+.icon {
+  font-size: 1.75rem;
+  margin-bottom: 0.4rem;
+}
+.title {
+  font-family: var(--font-head);
+  font-weight: 700;
+  color: var(--ink);
+  font-size: 1rem;
+}
+.message {
+  margin-top: 0.25rem;
+  font-size: 0.9rem;
+}
+.action {
+  margin-top: 0.9rem;
+  display: flex;
+  justify-content: center;
+}

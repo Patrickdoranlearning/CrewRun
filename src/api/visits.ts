@@ -1,8 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 import { isDemoMode } from '../lib/demoMode';
-import { listRun, markVisit, planVisit } from '../demo/api';
+import {
+  changeVisitDuration,
+  daySummary,
+  deleteVisit,
+  getVisit,
+  listRun,
+  listVisitsInRange,
+  markVisit,
+  moveVisit,
+  planVisit,
+  reorderVisit,
+} from '../demo/api';
 import type {
+  DaySummary,
   PlanVisitResult,
   VisitStatus,
   VisitWithSite,
@@ -20,7 +32,7 @@ export function useRun(crewId: string | null | undefined, date: string) {
       const { data, error } = await supabase
         .from('visits')
         .select(
-          'id, site_id, crew_id, date, sequence, est_duration_mins, status, notes, created_at, site:sites(id, name, address, lat, lng)',
+          'id, site_id, crew_id, date, sequence, est_duration_mins, status, notes, created_at, site:sites(id, name, address, lat, lng, customer_id)',
         )
         .eq('crew_id', crewId as string)
         .eq('date', date)
@@ -32,6 +44,53 @@ export function useRun(crewId: string | null | undefined, date: string) {
   });
 }
 
+/** All visits in a [start, end] date range — the week board. */
+export function useVisitsInRange(startDate: string, endDate: string) {
+  return useQuery({
+    queryKey: ['visits-range', startDate, endDate],
+    queryFn: async (): Promise<VisitWithSite[]> => {
+      if (isDemoMode()) return listVisitsInRange(startDate, endDate);
+      const { data, error } = await supabase
+        .from('visits')
+        .select(
+          'id, site_id, crew_id, date, sequence, est_duration_mins, status, notes, created_at, site:sites(id, name, address, lat, lng, customer_id)',
+        )
+        .gte('date', startDate)
+        .lte('date', endDate)
+        .order('sequence', { ascending: true });
+      if (error) throw error;
+      return (data ?? []) as unknown as VisitWithSite[];
+    },
+  });
+}
+
+/** Single visit (job detail). Demo-only join; real path would mirror it. */
+export function useVisit(visitId: string | null | undefined) {
+  return useQuery({
+    queryKey: ['visit', visitId],
+    enabled: !!visitId,
+    queryFn: async (): Promise<VisitWithSite | null> => {
+      if (isDemoMode()) return getVisit(visitId as string);
+      const { data, error } = await supabase
+        .from('visits')
+        .select(
+          'id, site_id, crew_id, date, sequence, est_duration_mins, status, notes, created_at, site:sites(id, name, address, lat, lng, customer_id)',
+        )
+        .eq('id', visitId as string)
+        .maybeSingle();
+      if (error) throw error;
+      return (data as unknown as VisitWithSite) ?? null;
+    },
+  });
+}
+
+/** Day-total summary for the planner bar. Demo computes locally. */
+export function useDaySummary(crewId: string, date: string): DaySummary {
+  // Cheap synchronous compute in demo; kept as a plain helper (no query) so the
+  // planner can call it per crew/day without N queries.
+  return daySummary(crewId, date);
+}
+
 // --- Mutations ------------------------------------------------------------
 
 export interface PlanVisitInput {
@@ -39,7 +98,13 @@ export interface PlanVisitInput {
   crewId: string;
   date: string;
   durationMins?: number;
+  driveMins?: number;
   override?: boolean;
+}
+
+function invalidateBoard(qc: ReturnType<typeof useQueryClient>) {
+  void qc.invalidateQueries({ queryKey: ['run'] });
+  void qc.invalidateQueries({ queryKey: ['visits-range'] });
 }
 
 /** Calls the plan_visit RPC (the only write path for planning). */
@@ -53,6 +118,7 @@ export function usePlanVisit() {
           crewId: input.crewId,
           date: input.date,
           durationMins: input.durationMins,
+          driveMins: input.driveMins,
           override: input.override,
         });
       }
@@ -66,10 +132,8 @@ export function usePlanVisit() {
       if (error) throw error;
       return data as PlanVisitResult;
     },
-    onSuccess: (result, input) => {
-      if (result.ok) {
-        void qc.invalidateQueries({ queryKey: ['run', input.crewId, input.date] });
-      }
+    onSuccess: (result) => {
+      if (result.ok) invalidateBoard(qc);
     },
   });
 }
@@ -78,9 +142,6 @@ export interface MarkVisitInput {
   visitId: string;
   status: VisitStatus;
   note?: string;
-  // For cache invalidation only.
-  crewId: string;
-  date: string;
 }
 
 /** Calls the mark_visit RPC (the only write path for crews). */
@@ -100,7 +161,64 @@ export function useMarkVisit() {
       return data;
     },
     onSuccess: (_data, input) => {
-      void qc.invalidateQueries({ queryKey: ['run', input.crewId, input.date] });
+      void qc.invalidateQueries({ queryKey: ['visit', input.visitId] });
+      invalidateBoard(qc);
     },
+  });
+}
+
+/** Reorder a visit within its crew/day run (drag-to-reorder). */
+export function useReorderVisit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { visitId: string; targetVisitId: string | null }) => {
+      if (isDemoMode()) return reorderVisit(input.visitId, input.targetVisitId);
+      // Real path (Wave 2): bulk sequence update RPC.
+      throw new Error('Reorder is demo-only for now.');
+    },
+    onSuccess: () => invalidateBoard(qc),
+  });
+}
+
+/** Move a visit to a different crew/date (re-runs conflict checks). */
+export function useMoveVisit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: {
+      visitId: string;
+      toCrewId: string;
+      toDate: string;
+      override?: boolean;
+    }): Promise<PlanVisitResult> => {
+      if (isDemoMode()) return moveVisit(input);
+      throw new Error('Move is demo-only for now.');
+    },
+    onSuccess: (result) => {
+      if (result.ok) invalidateBoard(qc);
+    },
+  });
+}
+
+/** Change a visit's estimated duration. */
+export function useChangeVisitDuration() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { visitId: string; mins: number }) => {
+      if (isDemoMode()) return changeVisitDuration(input.visitId, input.mins);
+      throw new Error('Edit duration is demo-only for now.');
+    },
+    onSuccess: () => invalidateBoard(qc),
+  });
+}
+
+/** Remove a visit from the board. */
+export function useDeleteVisit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { visitId: string }) => {
+      if (isDemoMode()) return deleteVisit(input.visitId);
+      throw new Error('Delete is demo-only for now.');
+    },
+    onSuccess: () => invalidateBoard(qc),
   });
 }

@@ -1,0 +1,110 @@
+.muted {
+  color: var(--muted);
+}
+
+.back {
+  display: inline-block;
+  margin-bottom: 0.6rem;
+  color: var(--green-hover);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.head {
+  margin-bottom: 1rem;
+}
+.head h1 {
+  margin-bottom: 0.4rem;
+}
+.sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.metaCard {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.5rem 0.85rem;
+  margin-bottom: 1rem;
+}
+.metaRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+.metaRow:last-child {
+  border-bottom: none;
+}
+.metaLabel {
+  color: var(--muted);
+  flex: none;
+}
+
+.navBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  width: 100%;
+  background: var(--green-cta);
+  color: #fff;
+  font-weight: 700;
+  padding: 0.95rem;
+  border-radius: 10px;
+  margin-bottom: 1rem;
+  font-size: 1rem;
+}
+.navBtn:hover {
+  text-decoration: none;
+  background: var(--green-hover);
+}
+
+.mapStub {
+  background: var(--bg-alt);
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  padding: 1.5rem 1rem;
+  text-align: center;
+  margin-bottom: 1rem;
+  color: var(--muted);
+}
+.mapStubIcon {
+  font-size: 1.6rem;
+}
+.mapStubTitle {
+  font-family: var(--font-head);
+  font-weight: 700;
+  color: var(--ink);
+  margin-top: 0.2rem;
+}
+.mapStubText {
+  font-size: 0.85rem;
+  margin-top: 0.15rem;
+}
+
+.noteBlock {
+  margin-bottom: 1rem;
+}
+.noteLabel {
+  display: block;
+  font-weight: 600;
+  font-size: 0.85rem;
+  margin-bottom: 0.35rem;
+}
+
+.actions {
+  display: flex;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+.actions > * {
+  flex: 1;
+}

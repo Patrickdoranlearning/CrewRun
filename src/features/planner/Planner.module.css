@@ -1,118 +1,314 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
 .head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
   margin-bottom: 1.25rem;
+  flex-wrap: wrap;
 }
 .head h1 {
-  margin-bottom: 0.2rem;
+  margin-bottom: 0.15rem;
 }
 .lede {
   margin: 0;
   color: var(--muted);
 }
-
-.panel {
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 1.25rem;
-  margin-bottom: 1.25rem;
-}
-
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  align-items: flex-end;
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--ink);
-}
-.field select,
-.field input {
-  padding: 0.5rem 0.6rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  font-weight: 400;
-  min-width: 9rem;
-}
-.field input[type='number'] {
-  min-width: 6rem;
-}
-
-.action {
-  margin-left: auto;
-}
-
-.notice {
-  margin-top: 1rem;
-  border-radius: var(--radius);
-  padding: 0.7rem 0.85rem;
-  font-size: 0.9rem;
-}
-.block {
-  background: #fdecec;
-  color: #b3261e;
-  border: 1px solid #f3c2bf;
-}
-.warn {
-  background: #fff7e6;
-  color: #8a5a00;
-  border: 1px solid #f3deb0;
-}
-.ok {
-  background: #eef7e3;
-  color: #4a6b1f;
-  border: 1px solid #cfe3ad;
-}
-.warnActions {
-  margin-top: 0.6rem;
-}
-
-.runTitle {
-  font-size: 1.05rem;
-  margin-bottom: 0.75rem;
-}
 .muted {
   color: var(--muted);
 }
 
-.run {
-  list-style: none;
+.weekNav {
   display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
+  gap: 0.5rem;
+  flex-wrap: wrap;
 }
-.stop {
-  display: flex;
-  align-items: center;
+
+/* --- Week board ---------------------------------------------------------- */
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(200px, 1fr));
   gap: 0.75rem;
+  align-items: start;
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+}
+
+.dayCol {
   background: var(--bg-alt);
   border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.6rem;
+  min-width: 200px;
+}
+.dayToday {
+  border-color: var(--green);
+  box-shadow: 0 0 0 1px var(--green) inset;
+}
+
+.dayHead {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  margin-bottom: 0.6rem;
+  padding: 0 0.15rem;
+}
+.dayName {
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+.dayNum {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.lanes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+/* --- Crew lane ----------------------------------------------------------- */
+
+.lane {
+  background: #fff;
+  border: 1px solid var(--line);
   border-radius: var(--radius);
-  padding: 0.6rem 0.8rem;
+  padding: 0.45rem;
+}
+
+.laneHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  margin-bottom: 0.4rem;
+}
+.laneName {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.addMini {
+  flex: none;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--green-hover);
+  font-size: 1rem;
+  line-height: 1;
+  font-weight: 700;
+}
+.addMini:hover {
+  background: var(--bg-alt);
+}
+
+.totalBar {
+  position: relative;
+  height: 1.05rem;
+  background: var(--bg-alt);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 0.5rem;
+}
+.totalFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
+.barGreen {
+  background: var(--green);
+}
+.barAmber {
+  background: #e6a531;
+}
+.barRed {
+  background: #d4493e;
+}
+.totalLabel {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: 0.01em;
+}
+.overLabel {
+  color: #fff;
+}
+
+.laneDrop {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-height: 2.2rem;
+  border-radius: var(--radius);
+  transition: background-color 0.12s ease;
+}
+.laneOver {
+  background: #eef7e3;
+  outline: 1px dashed var(--green);
+}
+.laneEmpty {
+  font-size: 0.72rem;
+  color: var(--muted);
+  text-align: center;
+  padding: 0.55rem 0.25rem;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+}
+
+/* --- Visit card ---------------------------------------------------------- */
+
+.visitCard {
+  display: flex;
+  align-items: stretch;
+  gap: 0.3rem;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--green);
+  border-radius: var(--radius);
+  padding: 0.3rem 0.3rem 0.3rem 0.4rem;
+}
+
+.dragHandle {
+  display: flex;
+  align-items: center;
+  cursor: grab;
+  touch-action: none;
+}
+.dragHandle:active {
+  cursor: grabbing;
 }
 .seq {
   display: grid;
   place-items: center;
-  width: 1.6rem;
-  height: 1.6rem;
+  width: 1.35rem;
+  height: 1.35rem;
   background: var(--green);
   color: #fff;
   border-radius: 50%;
   font-weight: 700;
-  font-size: 0.8rem;
+  font-size: 0.72rem;
   flex: none;
 }
-.stopName {
-  font-weight: 600;
+
+.visitBody {
+  flex: 1;
+  min-width: 0;
 }
-.stopMeta {
-  margin-left: auto;
+.visitName {
+  font-weight: 600;
+  font-size: 0.8rem;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.visitMeta {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.1rem;
   color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.menuWrap {
+  position: relative;
+  flex: none;
+}
+.menuBtn {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1;
+  padding: 0 0.2rem;
+  height: 100%;
+}
+.menuBtn:hover {
+  color: var(--ink);
+}
+.menuBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+}
+.menu {
+  position: absolute;
+  right: 0;
+  top: 1.4rem;
+  z-index: 21;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
+  display: flex;
+  flex-direction: column;
+  min-width: 11rem;
+  overflow: hidden;
+}
+.menu button {
+  text-align: left;
+  background: #fff;
+  border: none;
+  padding: 0.5rem 0.75rem;
   font-size: 0.85rem;
+  color: var(--ink);
+}
+.menu button:hover {
+  background: var(--bg-alt);
+}
+.menuDanger {
+  color: #b3261e !important;
+  border-top: 1px solid var(--line);
+}
+
+/* --- Add-visit dialog form ---------------------------------------------- */
+
+.formGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.85rem;
+}
+.dateInput {
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-size: 0.95rem;
+  width: 100%;
+}
+.dateInput:focus {
+  outline: 2px solid var(--green);
+  outline-offset: -1px;
+  border-color: var(--green);
+}
+.formNote {
+  margin: 0.85rem 0 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.resultRow {
+  margin-top: 0.85rem;
 }

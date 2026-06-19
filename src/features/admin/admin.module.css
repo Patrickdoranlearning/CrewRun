@@ -1,0 +1,97 @@
+/* Shared styles for the admin CRUD screens (customers, sites, crews). */
+
+.page {
+  max-width: 920px;
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+  flex-wrap: wrap;
+}
+.head h1 {
+  margin-bottom: 0.15rem;
+}
+.lede {
+  margin: 0;
+  color: var(--muted);
+}
+.muted {
+  color: var(--muted);
+}
+
+.crumbs {
+  font-size: 0.85rem;
+  margin-bottom: 0.5rem;
+}
+.crumbs a {
+  color: var(--green-hover);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.85rem 1rem;
+}
+.rowMain {
+  flex: 1;
+  min-width: 0;
+}
+.rowTitle {
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 1rem;
+}
+.rowTitle a {
+  color: var(--ink);
+}
+.rowMeta {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin-top: 0.1rem;
+}
+.rowActions {
+  display: flex;
+  gap: 0.45rem;
+  flex: none;
+}
+
+.formGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.85rem;
+}
+.formFull {
+  grid-column: 1 / -1;
+}
+
+.colourRow {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.colourRow input[type='color'] {
+  width: 2.6rem;
+  height: 2.2rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.stub {
+  margin-top: 0.4rem;
+}

@@ -1,0 +1,35 @@
+.notice {
+  border-radius: var(--radius);
+  padding: 0.75rem 0.9rem;
+  font-size: 0.9rem;
+  border: 1px solid transparent;
+}
+.title {
+  font-weight: 700;
+}
+.actions {
+  margin-top: 0.65rem;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.info {
+  background: var(--bg-alt);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.ok {
+  background: #eef7e3;
+  color: #4a6b1f;
+  border-color: #cfe3ad;
+}
+.warn {
+  background: #fff7e6;
+  color: #8a5a00;
+  border-color: #f3deb0;
+}
+.block {
+  background: #fdecec;
+  color: #b3261e;
+  border-color: #f3c2bf;
+}

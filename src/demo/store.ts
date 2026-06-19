@@ -4,103 +4,321 @@
 // It is intentionally framework-free (no React) so the api/* hooks can call
 // into it the same way they'd call Supabase.
 
-import type { Crew, Customer, Site, Visit } from '../lib/types';
+import type { Crew, Customer, Site, SiteZone, Visit } from '../lib/types';
 
-const STORAGE_KEY = 'crewrun.demo.v1';
+// Bumped to v2 for the Wave-1 expansion (richer shape + more reference data).
+// Old v1 localStorage won't collide.
+const STORAGE_KEY = 'crewrun.demo.v2';
 
 export interface DemoData {
   crews: Crew[];
   customers: Customer[];
   sites: Site[];
+  site_zones: SiteZone[];
   visits: Visit[];
 }
 
 const NOW = '2026-01-01T09:00:00.000Z';
 
-/** Fresh seed: 1 crew, 1 customer with 3 Kildare sites, no visits yet. */
-export function seedData(): DemoData {
-  const crewId = 'crew-a';
-  const customerId = 'cust-greenfields';
+// --- Date helpers for a "live" current-week seed --------------------------
 
+function toISODate(d: Date): string {
+  return d.toISOString().slice(0, 10);
+}
+
+/** Monday of the week containing `ref` (local). */
+function mondayOf(ref: Date): Date {
+  const d = new Date(ref);
+  d.setHours(12, 0, 0, 0);
+  const dow = d.getDay(); // 0=Sun..6=Sat
+  const diff = (dow === 0 ? -6 : 1) - dow; // shift back to Monday
+  d.setDate(d.getDate() + diff);
+  return d;
+}
+
+/** Date `n` days after the Monday of this week. */
+function weekday(n: number): string {
+  const mon = mondayOf(new Date());
+  mon.setDate(mon.getDate() + n);
+  return toISODate(mon);
+}
+
+/**
+ * Fresh seed: 3 crews, 4 customers, ~10 Kildare/Meath sites, one sample zone,
+ * and ~18 visits spread across the current week (a couple already done) so the
+ * planner and crew runs are populated on first load.
+ */
+export function seedData(): DemoData {
   const crews: Crew[] = [
     {
-      id: crewId,
-      name: 'Crew A',
-      colour: '#3F7FBE',
-      // Depot: Meadow Farm, Kilcock, Co. Kildare (approx).
-      depot_lat: 53.4019,
-      depot_lng: -6.6708,
+      id: 'crew-a',
+      name: 'Crew A — Green',
+      colour: '#2E8B57',
+      depot_lat: 53.402,
+      depot_lng: -6.671,
       working_day_mins: 480,
+      created_at: NOW,
+    },
+    {
+      id: 'crew-b',
+      name: 'Crew B — Blue',
+      colour: '#3F7FBE',
+      depot_lat: 53.402,
+      depot_lng: -6.671,
+      working_day_mins: 480,
+      created_at: NOW,
+    },
+    {
+      id: 'crew-c',
+      name: 'Crew C — Amber',
+      colour: '#D98A2B',
+      depot_lat: 53.402,
+      depot_lng: -6.671,
+      working_day_mins: 420,
       created_at: NOW,
     },
   ];
 
   const customers: Customer[] = [
     {
-      id: customerId,
+      id: 'cust-greenfields',
       name: 'Greenfields Estates',
       contact: 'Mary O’Connor · 086 123 4567',
+      created_at: NOW,
+    },
+    {
+      id: 'cust-kildare-cc',
+      name: 'Kildare County Council',
+      contact: 'Parks Dept · parks@kildarecoco.ie',
+      created_at: NOW,
+    },
+    {
+      id: 'cust-carton',
+      name: 'Carton Demesne Management',
+      contact: 'Liam Brennan · 045 998 877',
+      created_at: NOW,
+    },
+    {
+      id: 'cust-maynooth-uni',
+      name: 'Maynooth University',
+      contact: 'Grounds Office · grounds@mu.ie',
       created_at: NOW,
     },
   ];
 
   const sites: Site[] = [
     {
-      id: 'site-maynooth',
-      customer_id: customerId,
-      name: 'Maynooth University Grounds',
+      id: 'site-maynooth-uni',
+      customer_id: 'cust-maynooth-uni',
+      name: 'Maynooth University — North Campus',
       address: 'North Campus, Maynooth, Co. Kildare',
       lat: 53.3845,
       lng: -6.6009,
+      frequency_days: 7,
+      default_duration_mins: 120,
+      created_at: NOW,
+    },
+    {
+      id: 'site-carton',
+      customer_id: 'cust-carton',
+      name: 'Carton House Front Lawns',
+      address: 'Carton Demesne, Maynooth, Co. Kildare',
+      lat: 53.3792,
+      lng: -6.5664,
       frequency_days: 14,
-      default_duration_mins: 90,
+      default_duration_mins: 150,
       created_at: NOW,
     },
     {
       id: 'site-celbridge',
-      customer_id: customerId,
+      customer_id: 'cust-greenfields',
       name: 'Castletown Estate Lawns',
       address: 'Castletown, Celbridge, Co. Kildare',
       lat: 53.3389,
       lng: -6.5395,
       frequency_days: 14,
+      default_duration_mins: 90,
+      created_at: NOW,
+    },
+    {
+      id: 'site-leixlip',
+      customer_id: 'cust-greenfields',
+      name: 'Leixlip Amenity Park',
+      address: 'Captain’s Hill, Leixlip, Co. Kildare',
+      lat: 53.3654,
+      lng: -6.4889,
+      frequency_days: 21,
       default_duration_mins: 60,
       created_at: NOW,
     },
     {
       id: 'site-naas',
-      customer_id: customerId,
+      customer_id: 'cust-kildare-cc',
       name: 'Naas Town Park',
       address: 'Sallins Road, Naas, Co. Kildare',
       lat: 53.2186,
       lng: -6.6694,
       frequency_days: 21,
+      default_duration_mins: 90,
+      created_at: NOW,
+    },
+    {
+      id: 'site-sallins',
+      customer_id: 'cust-kildare-cc',
+      name: 'Sallins Canal Green',
+      address: 'Waterways, Sallins, Co. Kildare',
+      lat: 53.2519,
+      lng: -6.6669,
+      frequency_days: 14,
+      default_duration_mins: 45,
+      created_at: NOW,
+    },
+    {
+      id: 'site-clane',
+      customer_id: 'cust-kildare-cc',
+      name: 'Clane Village Green',
+      address: 'Main Street, Clane, Co. Kildare',
+      lat: 53.2933,
+      lng: -6.6847,
+      frequency_days: 14,
+      default_duration_mins: 60,
+      created_at: NOW,
+    },
+    {
+      id: 'site-kilcock',
+      customer_id: 'cust-greenfields',
+      name: 'Kilcock Harbour Lawns',
+      address: 'Harbour, Kilcock, Co. Kildare',
+      lat: 53.4019,
+      lng: -6.6708,
+      frequency_days: 10,
+      default_duration_mins: 50,
+      created_at: NOW,
+    },
+    {
+      id: 'site-maynooth-town',
+      customer_id: 'cust-greenfields',
+      name: 'Maynooth Harbour Field',
+      address: 'Mill Street, Maynooth, Co. Kildare',
+      lat: 53.3811,
+      lng: -6.5921,
+      frequency_days: 14,
       default_duration_mins: 75,
+      created_at: NOW,
+    },
+    {
+      id: 'site-straffan',
+      customer_id: 'cust-carton',
+      name: 'Straffan Village Verges',
+      address: 'Straffan, Co. Kildare',
+      lat: 53.3145,
+      lng: -6.6101,
+      frequency_days: 21,
+      default_duration_mins: 40,
       created_at: NOW,
     },
   ];
 
-  return { crews, customers, sites, visits: [] };
+  // One sample zone so the SiteZone shape is exercised (Wave 2 adds drawing).
+  const site_zones: SiteZone[] = [
+    {
+      id: 'zone-sample-1',
+      site_id: 'site-maynooth-uni',
+      type: 'mow',
+      label: 'Main quad lawn',
+      notes: 'Stripe-cut, collect clippings.',
+      geojson: JSON.stringify({
+        type: 'Feature',
+        properties: { label: 'Main quad lawn' },
+        geometry: {
+          type: 'Polygon',
+          coordinates: [
+            [
+              [-6.6014, 53.3848],
+              [-6.6004, 53.3848],
+              [-6.6004, 53.3842],
+              [-6.6014, 53.3842],
+              [-6.6014, 53.3848],
+            ],
+          ],
+        },
+      }),
+      created_at: NOW,
+    },
+  ];
+
+  // ~18 visits across Mon–Sat of the current week. weekday(0)=Mon..(5)=Sat.
+  // A couple in the past of the week are 'done'.
+  const v = (
+    id: string,
+    site_id: string,
+    crew_id: string,
+    dayIndex: number,
+    sequence: number,
+    status: Visit['status'] = 'planned',
+    notes: string | null = null,
+  ): Visit => {
+    const site = sites.find((s) => s.id === site_id)!;
+    return {
+      id,
+      site_id,
+      crew_id,
+      date: weekday(dayIndex),
+      sequence,
+      est_duration_mins: site.default_duration_mins,
+      status,
+      notes,
+      created_at: NOW,
+    };
+  };
+
+  const visits: Visit[] = [
+    // Monday — Crew A (busy), Crew B
+    v('seed-1', 'site-kilcock', 'crew-a', 0, 1, 'done'),
+    v('seed-2', 'site-maynooth-uni', 'crew-a', 0, 2, 'done'),
+    v('seed-3', 'site-carton', 'crew-a', 0, 3),
+    v('seed-4', 'site-naas', 'crew-b', 0, 1, 'done'),
+    v('seed-5', 'site-sallins', 'crew-b', 0, 2),
+    // Tuesday — Crew A, Crew C
+    v('seed-6', 'site-celbridge', 'crew-a', 1, 1),
+    v('seed-7', 'site-leixlip', 'crew-a', 1, 2),
+    v('seed-8', 'site-clane', 'crew-c', 1, 1),
+    v('seed-9', 'site-straffan', 'crew-c', 1, 2),
+    // Wednesday — Crew B (overloaded on purpose to exercise the bar)
+    v('seed-10', 'site-maynooth-uni', 'crew-b', 2, 1),
+    v('seed-11', 'site-carton', 'crew-b', 2, 2),
+    v('seed-12', 'site-naas', 'crew-b', 2, 3),
+    v('seed-13', 'site-maynooth-town', 'crew-b', 2, 4),
+    // Thursday — Crew A, Crew C
+    v('seed-14', 'site-sallins', 'crew-a', 3, 1),
+    v('seed-15', 'site-clane', 'crew-a', 3, 2),
+    v('seed-16', 'site-kilcock', 'crew-c', 3, 1),
+    // Friday — Crew B
+    v('seed-17', 'site-leixlip', 'crew-b', 4, 1),
+    v('seed-18', 'site-celbridge', 'crew-b', 4, 2),
+  ];
+
+  return { crews, customers, sites, site_zones, visits };
 }
 
 function load(): DemoData {
   if (typeof localStorage === 'undefined') return seedData();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      const seeded = seedData();
-      save(seeded);
-      return seeded;
-    }
-    const parsed = JSON.parse(raw) as DemoData;
-    // Always re-seed reference data (crews/customers/sites) so demo stays
-    // meaningful even if the schema evolves; only visits are user-created.
     const fresh = seedData();
+    if (!raw) {
+      save(fresh);
+      return fresh;
+    }
+    const parsed = JSON.parse(raw) as Partial<DemoData>;
+    // Reference data (crews/customers/sites/zones) re-seeds so the demo stays
+    // meaningful as the shape evolves; only user-created visits persist.
     return {
       crews: fresh.crews,
       customers: fresh.customers,
       sites: fresh.sites,
-      visits: Array.isArray(parsed.visits) ? parsed.visits : [],
+      site_zones: fresh.site_zones,
+      visits: Array.isArray(parsed.visits) ? (parsed.visits as Visit[]) : fresh.visits,
     };
   } catch {
     const seeded = seedData();
@@ -112,7 +330,7 @@ function load(): DemoData {
 function save(data: DemoData): void {
   if (typeof localStorage === 'undefined') return;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ visits: data.visits }));
   } catch {
     // Storage full / unavailable — keep running with in-memory copy only.
   }
@@ -132,6 +350,13 @@ export function persist(): void {
 /** Wipe everything back to the seed and reload the page. */
 export function resetDemoData(): void {
   data = seedData();
+  if (typeof localStorage !== 'undefined') {
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      /* ignore */
+    }
+  }
   save(data);
 }
 

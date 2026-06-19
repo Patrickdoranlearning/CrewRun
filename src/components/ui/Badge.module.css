@@ -1,0 +1,48 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  border-radius: 999px;
+  padding: 0.18rem 0.5rem;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.neutral {
+  color: var(--muted);
+  background: var(--bg-alt);
+  border-color: var(--line);
+}
+.green {
+  color: #4a6b1f;
+  background: #eef7e3;
+  border-color: #cfe3ad;
+}
+.amber {
+  color: #8a5a00;
+  background: #fff7e6;
+  border-color: #f3deb0;
+}
+.red {
+  color: #b3261e;
+  background: #fdecec;
+  border-color: #f3c2bf;
+}
+.blue {
+  color: #1f4a6b;
+  background: #e6f0f7;
+  border-color: #b0d0e3;
+}
+
+.dot {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  flex: none;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08) inset;
+}
