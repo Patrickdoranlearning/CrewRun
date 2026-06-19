@@ -53,6 +53,13 @@
   border-color: var(--green);
 }
 
+.demoNote {
+  margin: 0.4rem 0 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
 .error {
   background: #fdecec;
   color: #b3261e;

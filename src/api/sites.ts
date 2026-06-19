@@ -1,11 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
+import { isDemoMode } from '../lib/demoMode';
+import { listSites } from '../demo/api';
 import type { Site } from '../lib/types';
 
 export function useSites() {
   return useQuery({
     queryKey: ['sites'],
     queryFn: async (): Promise<Site[]> => {
+      if (isDemoMode()) return listSites();
       const { data, error } = await supabase
         .from('sites')
         .select(

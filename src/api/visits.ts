@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
+import { isDemoMode } from '../lib/demoMode';
+import { listRun, markVisit, planVisit } from '../demo/api';
 import type {
   PlanVisitResult,
   VisitStatus,
@@ -14,6 +16,7 @@ export function useRun(crewId: string | null | undefined, date: string) {
     queryKey: ['run', crewId, date],
     enabled: !!crewId,
     queryFn: async (): Promise<VisitWithSite[]> => {
+      if (isDemoMode()) return listRun(crewId as string, date);
       const { data, error } = await supabase
         .from('visits')
         .select(
@@ -44,6 +47,15 @@ export function usePlanVisit() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: PlanVisitInput): Promise<PlanVisitResult> => {
+      if (isDemoMode()) {
+        return planVisit({
+          siteId: input.siteId,
+          crewId: input.crewId,
+          date: input.date,
+          durationMins: input.durationMins,
+          override: input.override,
+        });
+      }
       const { data, error } = await supabase.rpc('plan_visit', {
         p_site_id: input.siteId,
         p_crew_id: input.crewId,
@@ -76,6 +88,9 @@ export function useMarkVisit() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: MarkVisitInput) => {
+      if (isDemoMode()) {
+        return markVisit(input.visitId, input.status, input.note);
+      }
       const { data, error } = await supabase.rpc('mark_visit', {
         p_visit_id: input.visitId,
         p_status: input.status,

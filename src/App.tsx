@@ -3,6 +3,7 @@ import { useAuth } from './auth/useAuth';
 import { RequireRole } from './auth/RequireRole';
 import { AdminShell } from './components/shell/AdminShell';
 import { CrewShell } from './components/shell/CrewShell';
+import { DemoBanner } from './demo/DemoBanner';
 import { Login } from './features/auth/Login';
 import { Planner } from './features/planner/Planner';
 import { TodayRun } from './features/run/TodayRun';
@@ -17,7 +18,9 @@ function RootRedirect() {
 
 export default function App() {
   return (
-    <Routes>
+    <>
+      <DemoBanner />
+      <Routes>
       <Route path="/" element={<RootRedirect />} />
       <Route path="/login" element={<Login />} />
 
@@ -46,6 +49,7 @@ export default function App() {
       />
 
       <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+      </Routes>
+    </>
   );
 }

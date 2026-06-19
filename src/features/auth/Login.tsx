@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
+import { isDemoMode } from '../../lib/demoMode';
 import { useAuth } from '../../auth/useAuth';
 import { Button } from '../../components/ui/Button';
 import styles from './Login.module.css';
 
 export function Login() {
-  const { session, profile, loading } = useAuth();
+  const { session, profile, loading, signInAsDemoRole } = useAuth();
+  const demo = isDemoMode();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -30,6 +32,28 @@ export function Login() {
       setError(signInError.message);
     }
     // On success, AuthProvider picks up the session and the guard redirects.
+  }
+
+  if (demo) {
+    return (
+      <div className={styles.page}>
+        <div className={styles.card}>
+          <div className={styles.brand}>CrewRun</div>
+          <p className={styles.sub}>Demo mode — pick a role to explore. No password needed.</p>
+
+          <Button onClick={() => signInAsDemoRole('admin')}>
+            Sign in as Boss (admin)
+          </Button>
+          <Button variant="secondary" onClick={() => signInAsDemoRole('crew')}>
+            Sign in as Crew
+          </Button>
+
+          <p className={styles.demoNote}>
+            Data is stored locally in your browser — nothing is sent to a server.
+          </p>
+        </div>
+      </div>
+    );
   }
 
   return (
