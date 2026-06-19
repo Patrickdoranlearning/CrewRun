@@ -66,3 +66,26 @@ export function fmtMins(mins: number): string {
   if (h) return `${h}h`;
   return `${m}m`;
 }
+
+// --- Time tracking helpers (Phase 8) --------------------------------------
+
+/** Whole minutes between two ISO timestamps (rounded, never negative). */
+export function minutesBetween(startISO: string, endISO: string): number {
+  const ms = new Date(endISO).getTime() - new Date(startISO).getTime();
+  return Math.max(0, Math.round(ms / 60_000));
+}
+
+/** "h:mm:ss" running clock from a millisecond span (for the live elapsed timer). */
+export function fmtElapsed(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+}
+
+/** "9:15 AM" style clock time from an ISO timestamp (en-IE). */
+export function clockTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString('en-IE', { hour: 'numeric', minute: '2-digit' });
+}

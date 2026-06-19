@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../../auth/useAuth';
 import { Button } from '../ui/Button';
+import { AdminLive } from '../live/AdminLive';
 import styles from './AdminShell.module.css';
 
 const NAV = [
@@ -41,7 +42,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
           </Button>
         </div>
       </aside>
-      <main className={styles.main}>{children}</main>
+      <main className={styles.main}>
+        <div className={styles.topbar}>
+          <AdminLive />
+        </div>
+        {children}
+      </main>
     </div>
   );
 }

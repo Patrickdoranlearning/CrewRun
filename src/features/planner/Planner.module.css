@@ -307,6 +307,11 @@
   color: var(--muted);
   font-size: 0.72rem;
 }
+.photoTag {
+  color: var(--green-hover);
+  font-weight: 600;
+  white-space: nowrap;
+}
 
 .menuWrap {
   position: relative;

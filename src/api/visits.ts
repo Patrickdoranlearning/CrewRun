@@ -4,6 +4,8 @@ import { isDemoMode } from '../lib/demoMode';
 import {
   changeVisitCharge,
   changeVisitDuration,
+  clockInVisit,
+  clockOutVisit,
   daySummary,
   deleteVisit,
   getVisit,
@@ -35,7 +37,7 @@ export function useRun(crewId: string | null | undefined, date: string) {
       const { data, error } = await supabase
         .from('visits')
         .select(
-          'id, site_id, crew_id, date, sequence, est_duration_mins, status, notes, created_at, site:sites(id, name, address, lat, lng, customer_id)',
+          'id, site_id, crew_id, date, sequence, est_duration_mins, status, notes, charge_amount, actual_start_at, actual_end_at, created_at, site:sites(id, name, address, lat, lng, customer_id, eircode, w3w)',
         )
         .eq('crew_id', crewId as string)
         .eq('date', date)
@@ -56,7 +58,7 @@ export function useVisitsInRange(startDate: string, endDate: string) {
       const { data, error } = await supabase
         .from('visits')
         .select(
-          'id, site_id, crew_id, date, sequence, est_duration_mins, status, notes, created_at, site:sites(id, name, address, lat, lng, customer_id)',
+          'id, site_id, crew_id, date, sequence, est_duration_mins, status, notes, charge_amount, actual_start_at, actual_end_at, created_at, site:sites(id, name, address, lat, lng, customer_id, eircode, w3w)',
         )
         .gte('date', startDate)
         .lte('date', endDate)
@@ -77,7 +79,7 @@ export function useVisit(visitId: string | null | undefined) {
       const { data, error } = await supabase
         .from('visits')
         .select(
-          'id, site_id, crew_id, date, sequence, est_duration_mins, status, notes, created_at, site:sites(id, name, address, lat, lng, customer_id)',
+          'id, site_id, crew_id, date, sequence, est_duration_mins, status, notes, charge_amount, actual_start_at, actual_end_at, created_at, site:sites(id, name, address, lat, lng, customer_id, eircode, w3w)',
         )
         .eq('id', visitId as string)
         .maybeSingle();
@@ -163,6 +165,33 @@ export function useMarkVisit() {
         p_visit_id: input.visitId,
         p_status: input.status,
         p_note: input.note ?? null,
+      });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (_data, input) => {
+      void qc.invalidateQueries({ queryKey: ['visit', input.visitId] });
+      invalidateBoard(qc);
+    },
+  });
+}
+
+/**
+ * Phase 8 — crew clock in / out. Stamps actual_start_at / actual_end_at.
+ * Real path: a `clock_visit` RPC (crews never UPDATE visits directly).
+ */
+export function useClockVisit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { visitId: string; action: 'in' | 'out' }) => {
+      if (isDemoMode()) {
+        return input.action === 'in'
+          ? clockInVisit(input.visitId)
+          : clockOutVisit(input.visitId);
+      }
+      const { data, error } = await supabase.rpc('clock_visit', {
+        p_visit_id: input.visitId,
+        p_action: input.action,
       });
       if (error) throw error;
       return data;

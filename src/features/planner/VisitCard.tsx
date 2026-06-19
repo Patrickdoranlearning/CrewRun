@@ -5,6 +5,8 @@ import type { VisitWithSite } from '../../lib/types';
 import { Badge } from '../../components/ui';
 import { fmtMins } from '../../lib/dates';
 import { eur } from '../../lib/money';
+import { isDemoMode } from '../../lib/demoMode';
+import { photoCounts } from '../../demo/api';
 import {
   useChangeVisitCharge,
   useChangeVisitDuration,
@@ -41,6 +43,8 @@ export function VisitCard({
     opacity: isDragging ? 0.4 : 1,
     borderLeftColor: crewColour ?? 'var(--green)',
   };
+
+  const photoCount = isDemoMode() ? photoCounts(visit.id).total : 0;
 
   function editDuration() {
     setMenuOpen(false);
@@ -79,6 +83,13 @@ export function VisitCard({
         <div className={styles.visitMeta}>
           {fmtMins(visit.est_duration_mins)}
           {visit.charge_amount > 0 && <> · {eur(visit.charge_amount)}</>}
+          {/* Phase 8: photo count badge. Demo reads the store; real path joins a
+              visit_photos count into the board query. */}
+          {photoCount > 0 && (
+            <span className={styles.photoTag} title={`${photoCount} photo${photoCount === 1 ? '' : 's'}`}>
+              {' · '}📷 {photoCount}
+            </span>
+          )}
           {visit.status !== 'planned' && (
             <>
               {' · '}

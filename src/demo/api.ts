@@ -4,6 +4,7 @@
 
 import type {
   AnalyticsSummary,
+  AppNotification,
   Crew,
   Customer,
   DaySummary,
@@ -12,16 +13,19 @@ import type {
   InvoiceStatus,
   InvoiceWithLines,
   OptimiseResult,
+  PhotoKind,
   PlanVisitResult,
   RevenuePoint,
   RevenueSlice,
   Site,
   SiteZone,
   Visit,
+  VisitPhoto,
   VisitStatus,
   VisitWithSite,
 } from '../lib/types';
 import { getData, persist } from './store';
+import { publish } from './events';
 import { optimiseStops } from '../lib/optimise';
 import { addDays, dayLabel, mondayOf, today } from '../lib/dates';
 
@@ -213,6 +217,8 @@ export function planVisit(input: DemoPlanVisitInput): PlanVisitResult {
     status: 'planned',
     notes: null,
     charge_amount: input.chargeAmount ?? site?.price_per_visit ?? 0,
+    actual_start_at: null,
+    actual_end_at: null,
     created_at: new Date().toISOString(),
   };
 
@@ -229,10 +235,246 @@ export function markVisit(
   const data = getData();
   const visit = data.visits.find((v) => v.id === visitId);
   if (visit) {
+    const wasDone = visit.status === 'done';
     visit.status = status;
     if (note !== undefined) visit.notes = note;
+
+    // Phase 8: marking done auto-stamps the clock-out if the crew never tapped
+    // "Finish job". Re-opening (planned/skipped) clears the end stamp.
+    if (status === 'done') {
+      if (!visit.actual_end_at) visit.actual_end_at = new Date().toISOString();
+    } else if (status === 'planned' || status === 'skipped') {
+      visit.actual_end_at = null;
+    }
+
     persist();
+
+    // Phase 10: a fresh completion raises an in-app notification + live event.
+    if (status === 'done' && !wasDone) {
+      raiseCompletionNotification(visit);
+    }
+    publish({ type: 'visit-changed', visitId });
   }
+  return { ok: true };
+}
+
+// --- Time tracking: clock in / out (Phase 8) -------------------------------
+// The real path is a `clock_visit` RPC (crews never UPDATE visits directly);
+// demo mutates the store. TODO(real backend): mark_visit-style RPC writing
+// actual_start_at / actual_end_at under RLS.
+
+/** Crew taps "Start job" → stamps actual_start_at (idempotent). */
+export function clockInVisit(visitId: string): { ok: true } {
+  const data = getData();
+  const v = data.visits.find((x) => x.id === visitId);
+  if (v && !v.actual_start_at) {
+    v.actual_start_at = new Date().toISOString();
+    persist();
+    publish({ type: 'visit-changed', visitId });
+  }
+  return { ok: true };
+}
+
+/** Crew taps "Finish job" → stamps actual_end_at (idempotent). */
+export function clockOutVisit(visitId: string): { ok: true } {
+  const data = getData();
+  const v = data.visits.find((x) => x.id === visitId);
+  if (v) {
+    if (!v.actual_start_at) v.actual_start_at = new Date().toISOString();
+    v.actual_end_at = new Date().toISOString();
+    persist();
+    publish({ type: 'visit-changed', visitId });
+  }
+  return { ok: true };
+}
+
+// --- Visit photos (Phase 8) ------------------------------------------------
+// Demo stores compressed base64 data URLs in the store. TODO(real backend):
+// upload the compressed Blob to Supabase Storage (`visit-photos` bucket) and
+// store a `storage_path`; the gallery reads time-limited signed URLs.
+
+export function listPhotos(visitId: string): VisitPhoto[] {
+  return getData()
+    .visit_photos.filter((p) => p.visit_id === visitId)
+    .sort((a, b) => a.taken_at.localeCompare(b.taken_at));
+}
+
+export function addPhoto(input: {
+  visitId: string;
+  kind: PhotoKind;
+  dataUrl: string;
+}): VisitPhoto {
+  const data = getData();
+  const now = new Date().toISOString();
+  const photo: VisitPhoto = {
+    id: uid('photo'),
+    visit_id: input.visitId,
+    kind: input.kind,
+    data_url: input.dataUrl,
+    taken_at: now,
+    created_at: now,
+  };
+  data.visit_photos.push(photo);
+  persist();
+  publish({ type: 'photos-changed', visitId: input.visitId });
+  return photo;
+}
+
+export function deletePhoto(photoId: string): { ok: true } {
+  const data = getData();
+  const p = data.visit_photos.find((x) => x.id === photoId);
+  data.visit_photos = data.visit_photos.filter((x) => x.id !== photoId);
+  persist();
+  if (p) publish({ type: 'photos-changed', visitId: p.visit_id });
+  return { ok: true };
+}
+
+/**
+ * Phase 9: assemble everything a completion report needs for one visit —
+ * site, customer, crew, actual time on site, notes, and before/after photos.
+ * Pure read from the store; the real path would be a single SQL view / RPC.
+ */
+export interface VisitReport {
+  visit: VisitWithSite;
+  crewName: string | null;
+  customerName: string | null;
+  customerEmail: string | null;
+  photos: VisitPhoto[];
+  /** Whether a (demo) report email has been "sent" to the customer. */
+  sentAt: string | null;
+}
+
+export function getVisitReport(visitId: string): VisitReport | null {
+  const data = getData();
+  const v = data.visits.find((x) => x.id === visitId);
+  if (!v) return null;
+  const joined = joinSite(v);
+  const crew = data.crews.find((c) => c.id === v.crew_id);
+  const site = data.sites.find((s) => s.id === v.site_id);
+  const cust = site ? data.customers.find((c) => c.id === site.customer_id) : null;
+  return {
+    visit: joined,
+    crewName: crew?.name ?? null,
+    customerName: cust?.name ?? null,
+    customerEmail: cust?.email ?? null,
+    photos: listPhotos(visitId),
+    sentAt: data.reportSentAt[visitId] ?? null,
+  };
+}
+
+/**
+ * "Send" a completion report (demo): just records that it was sent so the UI can
+ * confirm. NO real email — Resend needs a key.
+ * TODO(real backend): invoke a `send-report` edge function that renders the PDF
+ * server-side and emails the customer via Resend (EU region).
+ */
+export function markReportSent(visitId: string): { ok: true; sentAt: string } {
+  const data = getData();
+  const sentAt = new Date().toISOString();
+  data.reportSentAt[visitId] = sentAt;
+  persist();
+  return { ok: true, sentAt };
+}
+
+/**
+ * Phase 9: a site's visit history — every visit for the site (newest first)
+ * joined with crew name, actual time on site, charge, and photo count, plus a
+ * flag for whether a report has been sent. Surfaces data that already exists.
+ */
+export interface SiteHistoryRow {
+  visit: VisitWithSite;
+  crewName: string | null;
+  actualMins: number | null;
+  photoCount: number;
+  reportSent: boolean;
+}
+
+export function listSiteHistory(siteId: string): SiteHistoryRow[] {
+  const data = getData();
+  return data.visits
+    .filter((v) => v.site_id === siteId)
+    .sort((a, b) => b.date.localeCompare(a.date) || b.sequence - a.sequence)
+    .map((v) => {
+      const crew = data.crews.find((c) => c.id === v.crew_id);
+      const actualMins =
+        v.actual_start_at && v.actual_end_at
+          ? Math.max(
+              0,
+              Math.round(
+                (new Date(v.actual_end_at).getTime() -
+                  new Date(v.actual_start_at).getTime()) /
+                  60_000,
+              ),
+            )
+          : null;
+      return {
+        visit: joinSite(v),
+        crewName: crew?.name ?? null,
+        actualMins,
+        photoCount: data.visit_photos.filter((p) => p.visit_id === v.id).length,
+        reportSent: !!data.reportSentAt[v.id],
+      };
+    });
+}
+
+/** Photo counts for a visit (planner card badge). */
+export function photoCounts(visitId: string): { before: number; after: number; total: number } {
+  const photos = getData().visit_photos.filter((p) => p.visit_id === visitId);
+  const before = photos.filter((p) => p.kind === 'before').length;
+  const after = photos.filter((p) => p.kind === 'after').length;
+  return { before, after, total: photos.length };
+}
+
+// --- Notifications (Phase 10) ----------------------------------------------
+// In-app feed persisted in the store + raised over the event bus for toasts.
+// TODO(real backend): a `notifications` table fed by the mark_visit RPC,
+// delivered over Supabase Realtime; web push / admin email via an edge function.
+
+function timeLabel(iso: string): string {
+  return new Date(iso).toLocaleTimeString('en-IE', {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
+function raiseCompletionNotification(visit: Visit): void {
+  const data = getData();
+  const site = data.sites.find((s) => s.id === visit.site_id);
+  const crew = data.crews.find((c) => c.id === visit.crew_id);
+  const note: AppNotification = {
+    id: uid('ntf'),
+    kind: 'visit_done',
+    visit_id: visit.id,
+    title: 'Visit completed',
+    body: `${crew?.name ?? 'A crew'} completed ${site?.name ?? 'a site'} · ${timeLabel(
+      visit.actual_end_at ?? new Date().toISOString(),
+    )}`,
+    created_at: new Date().toISOString(),
+    read: false,
+  };
+  data.notifications.unshift(note);
+  // Keep the feed bounded.
+  if (data.notifications.length > 50) data.notifications.length = 50;
+  persist();
+  publish({ type: 'notification', notification: note });
+}
+
+/** Recent notifications, newest first. */
+export function listNotifications(): AppNotification[] {
+  return [...getData().notifications].sort((a, b) => b.created_at.localeCompare(a.created_at));
+}
+
+export function markNotificationsRead(): { ok: true } {
+  const data = getData();
+  for (const n of data.notifications) n.read = true;
+  persist();
+  return { ok: true };
+}
+
+export function clearNotifications(): { ok: true } {
+  const data = getData();
+  data.notifications = [];
+  persist();
   return { ok: true };
 }
 

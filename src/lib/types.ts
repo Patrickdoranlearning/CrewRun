@@ -84,7 +84,47 @@ export interface Visit {
   notes: string | null;
   /** Money layer (Phase 7): defaults from site.price_per_visit at plan time, overridable. */
   charge_amount: number;
+  /** Phase 8: crew clock-in / clock-out (ISO). null until the crew starts / finishes. */
+  actual_start_at: string | null;
+  actual_end_at: string | null;
   created_at: string;
+}
+
+/**
+ * Phase 8: a before/after photo attached to a visit.
+ *
+ * In demo mode `data_url` holds a (compressed) base64 JPEG so everything works
+ * with no backend. In production this maps to a Supabase Storage object —
+ * `data_url` becomes a `storage_path` and the UI reads a signed URL.
+ * TODO(real backend): swap `data_url` for `storage_path` + signed-URL fetch.
+ */
+export type PhotoKind = 'before' | 'after';
+
+export interface VisitPhoto {
+  id: string;
+  visit_id: string;
+  kind: PhotoKind;
+  /** Compressed base64 data URL in demo; Supabase Storage `storage_path` in prod. */
+  data_url: string;
+  taken_at: string;
+  created_at: string;
+}
+
+// --- Live status + notifications (Phase 10) --------------------------------
+
+/**
+ * An in-app notification surfaced in the admin shell (bell + toast). Persisted
+ * in the demo store. Real path: a Postgres `notifications` table fed by the
+ * mark_visit RPC + delivered over Supabase Realtime / web push.
+ */
+export interface AppNotification {
+  id: string;
+  kind: 'visit_done' | 'visit_skipped';
+  visit_id: string;
+  title: string;
+  body: string;
+  created_at: string;
+  read: boolean;
 }
 
 /** Visit joined with its site (for run / planner lists). */

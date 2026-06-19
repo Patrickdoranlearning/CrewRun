@@ -7,6 +7,8 @@ import { ZoneMap } from '../../components/map';
 import { fmtMins, longDate } from '../../lib/dates';
 import { eur } from '../../lib/money';
 import { navigateUrl } from '../../lib/navigate';
+import { TimeTracker } from './TimeTracker';
+import { PhotoGallery } from './PhotoGallery';
 import styles from './JobDetail.module.css';
 
 const STATUS_TONE = {
@@ -133,6 +135,12 @@ export function JobDetail() {
         <Notice tone="info">No location set for this site yet.</Notice>
       )}
 
+      {/* Phase 8: on-site time tracking (clock in/out + live timer). */}
+      <TimeTracker visit={visit} />
+
+      {/* Phase 8: before/after photo capture + galleries. */}
+      <PhotoGallery visitId={visit.id} />
+
       {/* Read-only zone map: do the green, skip the red. */}
       <div className={styles.mapBlock}>
         <div className={styles.mapBlockTitle}>Site zones</div>
@@ -184,6 +192,10 @@ export function JobDetail() {
       </div>
 
       {mark.isSuccess && <Notice tone="ok">Saved.</Notice>}
+
+      <Link className={styles.reportLink} to={`/run/job/${visit.id}/report`}>
+        View completion report ›
+      </Link>
     </div>
   );
 }

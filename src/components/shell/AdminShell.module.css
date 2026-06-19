@@ -63,3 +63,9 @@
   padding: 1.75rem 2rem;
   overflow: auto;
 }
+
+.topbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.5rem;
+}

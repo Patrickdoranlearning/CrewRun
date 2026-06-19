@@ -1,3 +1,4 @@
+import { Suspense, lazy } from 'react';
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { useAuth } from './auth/useAuth';
 import { RequireRole } from './auth/RequireRole';
@@ -14,6 +15,18 @@ import { Analytics } from './features/admin/Analytics';
 import { Invoices } from './features/admin/Invoices';
 import { TodayRun } from './features/run/TodayRun';
 import { JobDetail } from './features/run/JobDetail';
+
+// Report + history pages pull the PDF renderer lazily — keep them out of the
+// initial chunk.
+const JobReport = lazy(() =>
+  import('./features/run/JobReport').then((m) => ({ default: m.JobReport })),
+);
+const SiteHistory = lazy(() =>
+  import('./features/admin/SiteHistory').then((m) => ({ default: m.SiteHistory })),
+);
+const VisitReportPage = lazy(() =>
+  import('./features/admin/VisitReportPage').then((m) => ({ default: m.VisitReportPage })),
+);
 
 /** Sends a logged-in user to their role home; otherwise to login. */
 function RootRedirect() {
@@ -59,15 +72,39 @@ export default function App() {
           <Route path="customers" element={<Customers />} />
           <Route path="customers/:customerId" element={<CustomerDetail />} />
           <Route path="sites" element={<Sites />} />
+          <Route
+            path="sites/:siteId/history"
+            element={
+              <Suspense fallback={<div className="centered-message">Loading…</div>}>
+                <SiteHistory />
+              </Suspense>
+            }
+          />
           <Route path="crews" element={<Crews />} />
           <Route path="analytics" element={<Analytics />} />
           <Route path="invoices" element={<Invoices />} />
+          <Route
+            path="visit/:visitId/report"
+            element={
+              <Suspense fallback={<div className="centered-message">Loading…</div>}>
+                <VisitReportPage />
+              </Suspense>
+            }
+          />
         </Route>
 
         {/* Crew area — mobile shell */}
         <Route path="/run" element={<CrewLayout />}>
           <Route index element={<TodayRun />} />
           <Route path="job/:visitId" element={<JobDetail />} />
+          <Route
+            path="job/:visitId/report"
+            element={
+              <Suspense fallback={<div className="centered-message">Loading…</div>}>
+                <JobReport />
+              </Suspense>
+            }
+          />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

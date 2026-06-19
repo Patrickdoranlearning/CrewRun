@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import type { Site } from '../../lib/types';
 import { Button } from '../../components/ui';
 import { fmtMins } from '../../lib/dates';
@@ -27,6 +28,9 @@ export function SiteRow({
         </div>
       </div>
       <div className={styles.rowActions}>
+        <Link to={`/admin/sites/${site.id}/history`} className={styles.historyLink}>
+          History
+        </Link>
         <Button
           variant="secondary"
           onClick={onZones}

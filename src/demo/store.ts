@@ -5,6 +5,7 @@
 // into it the same way they'd call Supabase.
 
 import type {
+  AppNotification,
   Crew,
   Customer,
   Invoice,
@@ -12,13 +13,16 @@ import type {
   Site,
   SiteZone,
   Visit,
+  VisitPhoto,
   ZoneType,
 } from '../lib/types';
+import { SAMPLE_BEFORE_JPEG, SAMPLE_AFTER_JPEG } from './samplePhotos';
 
-// Bumped to v4 for Wave 3 (money layer: site prices, visit charges, invoices).
-// Reference data (crews/customers/sites) re-seeds with the new fields; user
-// data (visits, zones, invoices) persists. Old v1/v2/v3 keys won't collide.
-const STORAGE_KEY = 'crewrun.demo.v4';
+// Bumped to v5 for Wave 4 (OPS layer: clock in/out actual times, before/after
+// photos, in-app notifications). Reference data (crews/customers/sites) re-seeds
+// with the new fields; user data (visits, zones, invoices, photos, notifications)
+// persists. Old v1–v4 keys won't collide.
+const STORAGE_KEY = 'crewrun.demo.v5';
 
 export interface DemoData {
   crews: Crew[];
@@ -28,6 +32,12 @@ export interface DemoData {
   visits: Visit[];
   invoices: Invoice[];
   invoice_lines: InvoiceLine[];
+  /** Phase 8: before/after photos (base64 data URLs in demo). */
+  visit_photos: VisitPhoto[];
+  /** Phase 10: in-app notification feed (crew completions). */
+  notifications: AppNotification[];
+  /** Phase 9: visitId → ISO timestamp a completion report was "sent" (demo). */
+  reportSentAt: Record<string, string>;
 }
 
 const NOW = '2026-01-01T09:00:00.000Z';
@@ -383,16 +393,31 @@ export function seedData(): DemoData {
     notes: string | null = null,
   ): Visit => {
     const site = sites.find((s) => s.id === site_id)!;
+    const date = weekday(dayIndex);
+    // 'done' visits get realistic actual times: started near 09:00 + sequence
+    // offset, ran a bit over/under their estimate so "actual vs estimated" shows.
+    let actual_start_at: string | null = null;
+    let actual_end_at: string | null = null;
+    if (status === 'done') {
+      const start = new Date(`${date}T08:30:00`);
+      start.setMinutes(start.getMinutes() + (sequence - 1) * 70);
+      const actualMins = Math.round(site.default_duration_mins * 1.1); // ran ~10% over
+      const end = new Date(start.getTime() + actualMins * 60_000);
+      actual_start_at = start.toISOString();
+      actual_end_at = end.toISOString();
+    }
     return {
       id,
       site_id,
       crew_id,
-      date: weekday(dayIndex),
+      date,
       sequence,
       est_duration_mins: site.default_duration_mins,
       status,
       notes,
       charge_amount: site.price_per_visit,
+      actual_start_at,
+      actual_end_at,
       created_at: NOW,
     };
   };
@@ -431,16 +456,22 @@ export function seedData(): DemoData {
   const h = (site_id: string, crew_id: string, daysAgo: number): Visit => {
     const site = sites.find((s) => s.id === site_id)!;
     hist += 1;
+    const date = toISODate(daysAgoDate(daysAgo));
+    const start = new Date(`${date}T09:15:00`);
+    const actualMins = Math.round(site.default_duration_mins * 1.05);
+    const end = new Date(start.getTime() + actualMins * 60_000);
     return {
       id: `seed-h${hist}`,
       site_id,
       crew_id,
-      date: toISODate(daysAgoDate(daysAgo)),
+      date,
       sequence: 1,
       est_duration_mins: site.default_duration_mins,
       status: 'done',
       notes: null,
       charge_amount: site.price_per_visit,
+      actual_start_at: start.toISOString(),
+      actual_end_at: end.toISOString(),
       created_at: NOW,
     };
   };
@@ -536,6 +567,38 @@ export function seedData(): DemoData {
   }
   invoices[1].total = kildareBilled.reduce((sum, vi) => sum + vi.charge_amount, 0);
 
+  // --- Sample before/after photos (Phase 8) -------------------------------
+  // Tiny inline JPEG data URLs so the galleries + report look populated on first
+  // load. Attached to two already-'done' visits.
+  const photoFor = (visitId: string): VisitPhoto[] => {
+    const vi = allVisits.find((x) => x.id === visitId);
+    const base = vi?.actual_end_at ?? NOW;
+    return [
+      {
+        id: `photo-${visitId}-before`,
+        visit_id: visitId,
+        kind: 'before',
+        data_url: SAMPLE_BEFORE_JPEG,
+        taken_at: vi?.actual_start_at ?? base,
+        created_at: NOW,
+      },
+      {
+        id: `photo-${visitId}-after`,
+        visit_id: visitId,
+        kind: 'after',
+        data_url: SAMPLE_AFTER_JPEG,
+        taken_at: base,
+        created_at: NOW,
+      },
+    ];
+  };
+  const visit_photos: VisitPhoto[] = [
+    ...photoFor('seed-1'), // Kilcock Harbour Lawns (Mon, done)
+    ...photoFor('seed-4'), // Naas Town Park (Mon, done)
+  ];
+
+  const notifications: AppNotification[] = [];
+
   return {
     crews,
     customers,
@@ -544,6 +607,9 @@ export function seedData(): DemoData {
     visits: allVisits,
     invoices,
     invoice_lines,
+    visit_photos,
+    notifications,
+    reportSentAt: {},
   };
 }
 
@@ -583,6 +649,16 @@ function load(): DemoData {
       invoice_lines: Array.isArray(parsed.invoice_lines)
         ? (parsed.invoice_lines as InvoiceLine[])
         : fresh.invoice_lines,
+      visit_photos: Array.isArray(parsed.visit_photos)
+        ? (parsed.visit_photos as VisitPhoto[])
+        : fresh.visit_photos,
+      notifications: Array.isArray(parsed.notifications)
+        ? (parsed.notifications as AppNotification[])
+        : fresh.notifications,
+      reportSentAt:
+        parsed.reportSentAt && typeof parsed.reportSentAt === 'object'
+          ? (parsed.reportSentAt as Record<string, string>)
+          : fresh.reportSentAt,
     };
   } catch {
     const seeded = seedData();
@@ -601,6 +677,9 @@ function save(data: DemoData): void {
         site_zones: data.site_zones,
         invoices: data.invoices,
         invoice_lines: data.invoice_lines,
+        visit_photos: data.visit_photos,
+        notifications: data.notifications,
+        reportSentAt: data.reportSentAt,
       }),
     );
   } catch {
