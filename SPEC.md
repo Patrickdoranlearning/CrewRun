@@ -88,7 +88,14 @@ When admin saves a visit, run three checks:
 - Offline mode
 
 ## 9. Open questions
-1. Do crews need to work **offline** (poor signal on site)?
+1. ~~Do crews need to work **offline** (poor signal on site)?~~ **Resolved (Phase 12).**
+   CrewRun is now an installable **PWA**: a Workbox service worker precaches the
+   app shell so a cold load works with no network, and runtime-caches the Esri
+   satellite tiles so a previously-viewed site map still renders offline. The
+   crew "Today's run" + Job detail are fully usable offline; mark-done, clock
+   in/out and photo writes performed offline are recorded to a durable
+   localStorage **write queue** and **flushed on reconnect** (a charcoal banner
+   shows offline state + "N changes pending sync"). See `src/offline/`.
 2. One **business**, or could this serve multiple companies later?
 
 ## 10. Look & brand — Curtin Edge Lawns

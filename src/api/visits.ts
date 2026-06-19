@@ -24,6 +24,7 @@ import type {
   VisitStatus,
   VisitWithSite,
 } from '../lib/types';
+import { enqueue, isOffline } from '../offline/queue';
 
 // --- Queries --------------------------------------------------------------
 
@@ -159,7 +160,18 @@ export function useMarkVisit() {
   return useMutation({
     mutationFn: async (input: MarkVisitInput) => {
       if (isDemoMode()) {
-        return markVisit(input.visitId, input.status, input.note);
+        // Apply optimistically to the local store either way; when offline also
+        // record the write so it can sync to the backend on reconnect.
+        const result = markVisit(input.visitId, input.status, input.note);
+        if (isOffline()) {
+          enqueue({
+            kind: 'mark-visit',
+            visitId: input.visitId,
+            status: input.status,
+            note: input.note,
+          });
+        }
+        return result;
       }
       const { data, error } = await supabase.rpc('mark_visit', {
         p_visit_id: input.visitId,
@@ -185,9 +197,14 @@ export function useClockVisit() {
   return useMutation({
     mutationFn: async (input: { visitId: string; action: 'in' | 'out' }) => {
       if (isDemoMode()) {
-        return input.action === 'in'
-          ? clockInVisit(input.visitId)
-          : clockOutVisit(input.visitId);
+        const result =
+          input.action === 'in'
+            ? clockInVisit(input.visitId)
+            : clockOutVisit(input.visitId);
+        if (isOffline()) {
+          enqueue({ kind: 'clock', visitId: input.visitId, action: input.action });
+        }
+        return result;
       }
       const { data, error } = await supabase.rpc('clock_visit', {
         p_visit_id: input.visitId,

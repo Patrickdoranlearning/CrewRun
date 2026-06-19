@@ -13,6 +13,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isDemoMode } from '../lib/demoMode';
 import { addPhoto, deletePhoto, listPhotos } from '../demo/api';
 import type { PhotoKind, VisitPhoto } from '../lib/types';
+import { enqueue, isOffline } from '../offline/queue';
 
 /** All photos for a visit (before + after), oldest first. */
 export function usePhotos(visitId: string | null | undefined) {
@@ -35,7 +36,18 @@ export function useAddPhoto() {
       kind: PhotoKind;
       dataUrl: string;
     }): Promise<VisitPhoto> => {
-      if (isDemoMode()) return addPhoto(input);
+      if (isDemoMode()) {
+        const photo = addPhoto(input);
+        if (isOffline()) {
+          enqueue({
+            kind: 'add-photo',
+            visitId: input.visitId,
+            photoKind: input.kind,
+            dataUrl: input.dataUrl,
+          });
+        }
+        return photo;
+      }
       throw new Error('Photo upload is demo-only until Supabase Storage is wired.');
     },
     onSuccess: (_p, input) => {
@@ -50,7 +62,17 @@ export function useDeletePhoto() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { photoId: string; visitId: string }) => {
-      if (isDemoMode()) return deletePhoto(input.photoId);
+      if (isDemoMode()) {
+        const result = deletePhoto(input.photoId);
+        if (isOffline()) {
+          enqueue({
+            kind: 'delete-photo',
+            visitId: input.visitId,
+            photoId: input.photoId,
+          });
+        }
+        return result;
+      }
       throw new Error('Photo delete is demo-only until Supabase Storage is wired.');
     },
     onSuccess: (_d, input) => {
