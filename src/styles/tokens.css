@@ -1,0 +1,18 @@
+/* CrewRun brand tokens — SPEC.md section 10 (Curtin Edge Lawns) */
+:root {
+  --green:        #84BE3F;  /* primary — banner / brand green */
+  --green-hover:  #6FA233;  /* darker green for hover/active */
+  --green-cta:    #8DC63F;  /* buttons (Book a service / Submit) */
+  --charcoal:     #3B3B3B;  /* top bar, sidebar, dark bands */
+  --charcoal-2:   #2E2E2E;  /* deeper panels */
+  --ink:          #3A3A3A;  /* body text */
+  --muted:        #6B6B6B;  /* secondary text */
+  --bg:           #FFFFFF;  /* page background */
+  --bg-alt:       #F4F5F2;  /* light panels / table stripes */
+  --line:         #E3E3E0;  /* borders */
+
+  /* derived */
+  --radius:       4px;
+  --font-head: 'Montserrat', system-ui, -apple-system, sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+}

@@ -1,0 +1,9 @@
+# Minimal Supabase CLI config. Set project_id to your linked project ref.
+project_id = "crewrun"
+
+[db]
+major_version = 15
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]

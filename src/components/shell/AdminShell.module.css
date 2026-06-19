@@ -1,0 +1,65 @@
+.layout {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  min-height: 100vh;
+}
+
+.sidebar {
+  background: var(--charcoal);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  padding: 1.25rem 1rem;
+}
+
+.brand {
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 1.4rem;
+  color: var(--green);
+  margin-bottom: 1.5rem;
+  letter-spacing: 0.01em;
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  flex: 1;
+}
+
+.link {
+  display: block;
+  padding: 0.55rem 0.7rem;
+  border-radius: var(--radius);
+  color: #d9d9d9;
+  font-weight: 500;
+}
+.link:hover {
+  background: var(--charcoal-2);
+  color: #fff;
+  text-decoration: none;
+}
+.active {
+  background: var(--green);
+  color: #fff;
+}
+
+.footer {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.who {
+  font-size: 0.8rem;
+  color: #b9b9b9;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.main {
+  background: var(--bg-alt);
+  padding: 1.75rem 2rem;
+  overflow: auto;
+}
