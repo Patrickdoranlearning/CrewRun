@@ -102,6 +102,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.laneHeadActions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex: none;
+}
 .addMini {
   flex: none;
   width: 1.4rem;
@@ -116,6 +122,35 @@
 }
 .addMini:hover {
   background: var(--bg-alt);
+}
+.optimiseBtn {
+  flex: none;
+  height: 1.4rem;
+  padding: 0 0.4rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--charcoal);
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+.optimiseBtn:hover:not(:disabled) {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
+}
+.optimiseBtn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.driveNote {
+  font-size: 0.6rem;
+  color: var(--muted);
+  text-align: right;
+  margin: -0.3rem 0 0.4rem;
+  font-style: italic;
 }
 
 .totalBar {

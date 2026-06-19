@@ -1,5 +1,5 @@
 import type { Site } from '../../lib/types';
-import { Badge, Button } from '../../components/ui';
+import { Button } from '../../components/ui';
 import { fmtMins } from '../../lib/dates';
 import styles from './admin.module.css';
 
@@ -28,11 +28,11 @@ export function SiteRow({
       </div>
       <div className={styles.rowActions}>
         <Button
-          variant="ghost"
+          variant="secondary"
           onClick={onZones}
-          title="Zone drawing arrives in Wave 2"
+          title="Draw mow / no-go / feature / red-line zones over satellite"
         >
-          Zones <Badge tone="amber">Wave 2</Badge>
+          Zones
         </Button>
         <Button variant="secondary" onClick={onEdit}>
           Edit

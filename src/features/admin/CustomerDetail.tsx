@@ -3,7 +3,8 @@ import { Link, useParams } from 'react-router-dom';
 import { useCustomers } from '../../api/customers';
 import { useDeleteSite, useSites } from '../../api/sites';
 import type { Site } from '../../lib/types';
-import { Button, EmptyState, Notice } from '../../components/ui';
+import { Button, EmptyState } from '../../components/ui';
+import { SiteMapDialog } from '../../components/map';
 import { SiteFormDialog } from './SiteFormDialog';
 import { SiteRow } from './SiteRow';
 import styles from './admin.module.css';
@@ -16,7 +17,7 @@ export function CustomerDetail() {
 
   const [editing, setEditing] = useState<Partial<Site> | null>(null);
   const [open, setOpen] = useState(false);
-  const [zonesStub, setZonesStub] = useState<string | null>(null);
+  const [zonesSite, setZonesSite] = useState<Site | null>(null);
 
   const customer = useMemo(
     () => customers.data?.find((c) => c.id === customerId),
@@ -84,21 +85,12 @@ export function CustomerDetail() {
                 setEditing(s);
                 setOpen(true);
               }}
-              onZones={() => setZonesStub(s.id)}
+              onZones={() => setZonesSite(s)}
               onDelete={() => {
                 if (window.confirm(`Delete ${s.name}? Its visits go too.`)) del.mutate(s.id);
               }}
             />
           ))}
-        </div>
-      )}
-
-      {zonesStub && (
-        <div className={styles.stub}>
-          <Notice tone="info" title="Zones — coming in Wave 2.">
-            Map drawing for{' '}
-            <strong>{ownSites.find((s) => s.id === zonesStub)?.name}</strong> lands next wave.
-          </Notice>
         </div>
       )}
 
@@ -109,6 +101,8 @@ export function CustomerDetail() {
         initial={editing}
         lockedCustomerId={customerId}
       />
+
+      <SiteMapDialog open={zonesSite !== null} onClose={() => setZonesSite(null)} site={zonesSite} />
     </div>
   );
 }

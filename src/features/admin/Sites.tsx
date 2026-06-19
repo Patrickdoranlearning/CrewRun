@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { useCustomers } from '../../api/customers';
 import { useDeleteSite, useSites } from '../../api/sites';
 import type { Site } from '../../lib/types';
-import { Button, EmptyState, Notice } from '../../components/ui';
+import { Button, EmptyState, Notice } from '../../components/ui'; // Notice used for the no-customers hint
+import { SiteMapDialog } from '../../components/map';
 import { SiteFormDialog } from './SiteFormDialog';
 import { SiteRow } from './SiteRow';
 import styles from './admin.module.css';
@@ -14,7 +15,7 @@ export function Sites() {
 
   const [editing, setEditing] = useState<Partial<Site> | null>(null);
   const [open, setOpen] = useState(false);
-  const [zonesStub, setZonesStub] = useState<string | null>(null);
+  const [zonesSite, setZonesSite] = useState<Site | null>(null);
 
   const customerName = useMemo(() => {
     const m = new Map<string, string>();
@@ -59,16 +60,6 @@ export function Sites() {
         />
       )}
 
-      {zonesStub && (
-        <div className={styles.stub}>
-          <Notice tone="info" title="Zones — coming in Wave 2.">
-            Drawing mow / no-go / feature zones over satellite for{' '}
-            <strong>{sites.data?.find((s) => s.id === zonesStub)?.name}</strong> lands in the
-            next wave. The data shape is already in place.
-          </Notice>
-        </div>
-      )}
-
       <div className={styles.list}>
         {sites.data?.map((s) => (
           <SiteRow
@@ -76,7 +67,7 @@ export function Sites() {
             site={s}
             customerName={customerName.get(s.customer_id)}
             onEdit={() => openEdit(s)}
-            onZones={() => setZonesStub(s.id)}
+            onZones={() => setZonesSite(s)}
             onDelete={() => {
               if (window.confirm(`Delete ${s.name}? Its visits go too.`)) del.mutate(s.id);
             }}
@@ -90,6 +81,8 @@ export function Sites() {
         customers={customers.data ?? []}
         initial={editing}
       />
+
+      <SiteMapDialog open={zonesSite !== null} onClose={() => setZonesSite(null)} site={zonesSite} />
     </div>
   );
 }

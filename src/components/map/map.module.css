@@ -1,0 +1,226 @@
+/* --- MapCanvas ----------------------------------------------------------- */
+.canvasWrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 240px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #1d241b;
+}
+.canvas {
+  position: absolute;
+  inset: 0;
+}
+.mapLoading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.85rem;
+}
+.tileError {
+  position: absolute;
+  left: 0.5rem;
+  bottom: 0.5rem;
+  background: rgba(59, 59, 59, 0.92);
+  color: #fff;
+  font-size: 0.72rem;
+  padding: 0.3rem 0.55rem;
+  border-radius: 6px;
+  max-width: calc(100% - 1rem);
+}
+
+/* Editor hosted in the wide dialog needs a workable height. */
+.dialogEditor {
+  height: 70vh;
+  min-height: 420px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* --- Site map editor ----------------------------------------------------- */
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  height: 100%;
+  min-height: 0;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.toolbarLabel {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin-right: 0.1rem;
+}
+.toolbarDivider {
+  width: 1px;
+  align-self: stretch;
+  background: var(--line);
+  margin: 0 0.2rem;
+}
+.tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.35rem 0.6rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+.tool:hover {
+  background: var(--bg-alt);
+}
+.tool:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.toolActive {
+  border-color: var(--charcoal);
+  background: var(--charcoal);
+  color: #fff;
+  box-shadow: 0 0 0 2px var(--tool-colour, var(--green)) inset;
+}
+.toolDot {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  flex: none;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+}
+
+.editorBody {
+  display: grid;
+  grid-template-columns: 1fr 17rem;
+  gap: 0.75rem;
+  flex: 1;
+  min-height: 0;
+}
+.editorMap {
+  height: 100%;
+  min-height: 360px;
+}
+.editorPanel {
+  background: var(--bg-alt);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.75rem;
+  overflow-y: auto;
+}
+.panelHint {
+  font-size: 0.82rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.panelHint p {
+  margin: 0 0 0.6rem;
+}
+.panelEmpty {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.zoneList {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.zoneListItem {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.35rem 0.5rem;
+  font-size: 0.8rem;
+}
+.zoneListName {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.zoneListType {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.metaForm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.metaFormHead {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.9rem;
+}
+.metaFormActions {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.2rem;
+}
+
+/* --- Read-only zone map (crew) ------------------------------------------- */
+.zoneMapWrap {
+  position: relative;
+  width: 100%;
+}
+.zoneMap {
+  height: 260px;
+}
+.legend {
+  position: absolute;
+  right: 0.5rem;
+  top: 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.7rem;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.35rem 0.55rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ink);
+  max-width: 70%;
+}
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+/* --- Site form mini map -------------------------------------------------- */
+.miniMap {
+  height: 220px;
+}
+
+/* Responsive: stack the editor panel under the map on narrow screens. */
+@media (max-width: 720px) {
+  .editorBody {
+    grid-template-columns: 1fr;
+  }
+  .editorMap {
+    min-height: 300px;
+  }
+}

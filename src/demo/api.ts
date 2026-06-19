@@ -6,6 +6,7 @@ import type {
   Crew,
   Customer,
   DaySummary,
+  OptimiseResult,
   PlanVisitResult,
   Site,
   SiteZone,
@@ -14,6 +15,7 @@ import type {
   VisitWithSite,
 } from '../lib/types';
 import { getData, persist } from './store';
+import { optimiseStops } from '../lib/optimise';
 
 function uid(prefix: string): string {
   return prefix + '-' + Math.random().toString(36).slice(2, 10);
@@ -386,6 +388,110 @@ export function deleteVisit(visitId: string): { ok: true } {
   resequence(crew_id, date);
   persist();
   return { ok: true };
+}
+
+// --- Zones (site map editor) ----------------------------------------------
+
+/** All zones for a site. */
+export function listZones(siteId: string): SiteZone[] {
+  return getData()
+    .site_zones.filter((z) => z.site_id === siteId)
+    .sort((a, b) => a.created_at.localeCompare(b.created_at));
+}
+
+/** Create or update a zone. Pass an `id` to update; omit to create. */
+export function upsertZone(
+  input: Partial<SiteZone> & { site_id: string; type: SiteZone['type']; geojson: string },
+): SiteZone {
+  const data = getData();
+  if (input.id) {
+    const z = data.site_zones.find((x) => x.id === input.id);
+    if (z) {
+      z.type = input.type;
+      z.geojson = input.geojson;
+      z.label = input.label ?? z.label;
+      z.notes = input.notes ?? z.notes;
+      persist();
+      return z;
+    }
+  }
+  const created: SiteZone = {
+    id: uid('zone'),
+    site_id: input.site_id,
+    type: input.type,
+    geojson: input.geojson,
+    label: input.label ?? null,
+    notes: input.notes ?? null,
+    created_at: new Date().toISOString(),
+  };
+  data.site_zones.push(created);
+  persist();
+  return created;
+}
+
+export function deleteZone(id: string): { ok: true } {
+  const data = getData();
+  data.site_zones = data.site_zones.filter((z) => z.id !== id);
+  persist();
+  return { ok: true };
+}
+
+// --- Route optimisation ---------------------------------------------------
+
+/**
+ * Optimise a crew's run for one date: round-trip from the depot through that
+ * day's visit sites and back. Reorders `sequence` to the optimised order and
+ * persists. Uses OSRM (with a nearest-neighbour fallback) under the hood — see
+ * lib/optimise.ts. Returns the new order + total drive minutes.
+ */
+export async function optimiseRun(crewId: string, date: string): Promise<OptimiseResult> {
+  const data = getData();
+  const crew = data.crews.find((c) => c.id === crewId);
+  const run = data.visits
+    .filter((v) => v.crew_id === crewId && v.date === date)
+    .sort((a, b) => a.sequence - b.sequence);
+
+  // Stops that actually have coordinates (others keep their relative order).
+  const stops = run
+    .map((v) => {
+      const site = data.sites.find((s) => s.id === v.site_id);
+      return site && site.lat != null && site.lng != null
+        ? { id: v.id, lat: site.lat, lng: site.lng }
+        : null;
+    })
+    .filter((x): x is { id: string; lat: number; lng: number } => x !== null);
+
+  const depot =
+    crew?.depot_lat != null && crew?.depot_lng != null
+      ? { lat: crew.depot_lat, lng: crew.depot_lng }
+      : null;
+
+  // Nothing to optimise — return the run as-is, zero drive.
+  if (stops.length === 0 || !depot) {
+    return {
+      crewId,
+      date,
+      orderedVisitIds: run.map((v) => v.id),
+      driveMins: 0,
+      source: 'fallback',
+    };
+  }
+
+  const { orderedIds, driveMins, source, routeCoords } = await optimiseStops(depot, stops);
+
+  // Apply the new sequence: optimised stops first (in order), then any
+  // coordinate-less visits appended after, preserving their old order.
+  const optimisedSet = new Set(orderedIds);
+  const tail = run.filter((v) => !optimisedSet.has(v.id)).map((v) => v.id);
+  const finalOrder = [...orderedIds, ...tail];
+
+  finalOrder.forEach((id, i) => {
+    const v = data.visits.find((x) => x.id === id);
+    if (v) v.sequence = i + 1;
+  });
+  persist();
+
+  return { crewId, date, orderedVisitIds: finalOrder, driveMins, source, routeCoords };
 }
 
 // --- Admin CRUD (reference data; in-memory for the demo) ------------------

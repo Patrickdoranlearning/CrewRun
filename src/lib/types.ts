@@ -4,7 +4,14 @@
 
 export type Role = 'admin' | 'crew';
 export type VisitStatus = 'planned' | 'done' | 'skipped';
-export type ZoneType = 'mow' | 'no-go' | 'feature';
+/**
+ * Zone kinds drawn over a site's satellite map.
+ * - mow:     green polygon — "do this".
+ * - no-go:   red polygon — "leave this".
+ * - feature: point pin — a gate, dog, water tap…
+ * - redline: red LineString (PLAN-EXPANSION Phase 11) — a boundary / edge line.
+ */
+export type ZoneType = 'mow' | 'no-go' | 'feature' | 'redline';
 
 export interface Profile {
   id: string;
@@ -115,9 +122,27 @@ export interface DaySummary {
   crewId: string;
   date: string;
   jobMins: number;
-  driveMins: number; // Wave 2 fills this in; 0 for now.
+  driveMins: number; // Wave 2 fills this in via optimiseRun; 0 until run.
   totalMins: number;
   count: number;
   workingDayMins: number;
   overloaded: boolean;
+}
+
+// --- Route optimisation (Wave 2) ------------------------------------------
+
+/**
+ * Result of optimising a crew's day. `orderedVisitIds` is the new stop order
+ * (already persisted to `sequence`); `driveMins` is the round-trip drive time
+ * from the depot and back. `source` records whether the real OSRM service
+ * answered or we fell back to a local nearest-neighbour estimate.
+ */
+export interface OptimiseResult {
+  crewId: string;
+  date: string;
+  orderedVisitIds: string[];
+  driveMins: number;
+  source: 'osrm' | 'fallback';
+  /** Optional round-trip route geometry (GeoJSON LineString coords) for display. */
+  routeCoords?: [number, number][];
 }

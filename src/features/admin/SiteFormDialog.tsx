@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import type { Customer, Site } from '../../lib/types';
-import { Button, Dialog, Field, Input, Select } from '../../components/ui';
+import { Button, Dialog, Field, Input, Notice, Select } from '../../components/ui';
+import { SiteMiniMap } from '../../components/map';
 import { useUpsertSite } from '../../api/sites';
+import { geocode } from '../../lib/geocode';
 import styles from './admin.module.css';
 
-/** Default lat/lng — near Maynooth, Co. Kildare. Geocoding is Wave 2. */
+/** Default lat/lng — near Maynooth, Co. Kildare. */
 const DEFAULT_LAT = 53.381;
 const DEFAULT_LNG = -6.592;
 
@@ -24,9 +26,12 @@ export function SiteFormDialog({
 }) {
   const upsert = useUpsertSite();
   const [form, setForm] = useState<Partial<Site>>({});
+  const [geoBusy, setGeoBusy] = useState(false);
+  const [geoMsg, setGeoMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
+    setGeoMsg(null);
     setForm(
       initial ?? {
         customer_id: lockedCustomerId ?? customers[0]?.id ?? '',
@@ -39,6 +44,25 @@ export function SiteFormDialog({
       },
     );
   }, [open, initial, lockedCustomerId, customers]);
+
+  async function findOnMap() {
+    const q = (form.address ?? '').trim();
+    if (!q) {
+      setGeoMsg('Type an address first, then search.');
+      return;
+    }
+    setGeoBusy(true);
+    setGeoMsg(null);
+    const hits = await geocode(q, 1);
+    setGeoBusy(false);
+    if (hits.length === 0) {
+      setGeoMsg('No match found — drag the pin to set the location by hand.');
+      return;
+    }
+    const hit = hits[0];
+    setForm((f) => ({ ...f, lat: hit.lat, lng: hit.lng }));
+    setGeoMsg(`Located: ${hit.label}`);
+  }
 
   const customerId = lockedCustomerId ?? form.customer_id;
   const valid = !!form.name?.trim() && !!customerId;
@@ -62,7 +86,7 @@ export function SiteFormDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      width={34}
+      width={40}
       title={form.id ? 'Edit site' : 'New site'}
       footer={
         <>
@@ -105,16 +129,48 @@ export function SiteFormDialog({
         )}
 
         <div className={styles.formFull}>
-          <Field label="Address">
-            <Input
-              value={form.address ?? ''}
-              onChange={(e) => setForm({ ...form, address: e.target.value })}
-              placeholder="Street, town, county"
+          <Field label="Address / Eircode">
+            <div className={styles.addressRow}>
+              <Input
+                value={form.address ?? ''}
+                onChange={(e) => setForm({ ...form, address: e.target.value })}
+                placeholder="Street, town, county (or Eircode)"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    void findOnMap();
+                  }
+                }}
+              />
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => void findOnMap()}
+                disabled={geoBusy}
+              >
+                {geoBusy ? 'Finding…' : 'Find on map'}
+              </Button>
+            </div>
+          </Field>
+        </div>
+
+        {geoMsg && (
+          <div className={styles.formFull}>
+            <Notice tone="info">{geoMsg}</Notice>
+          </div>
+        )}
+
+        <div className={styles.formFull}>
+          <Field label="Location" hint="Drag the pin or click the map to fine-tune">
+            <SiteMiniMap
+              lat={form.lat ?? DEFAULT_LAT}
+              lng={form.lng ?? DEFAULT_LNG}
+              onMove={(lat, lng) => setForm((f) => ({ ...f, lat, lng }))}
             />
           </Field>
         </div>
 
-        <Field label="Latitude" hint="Geocoding arrives in Wave 2">
+        <Field label="Latitude">
           <Input
             type="number"
             step="0.0001"
@@ -122,7 +178,7 @@ export function SiteFormDialog({
             onChange={(e) => setForm({ ...form, lat: Number(e.target.value) })}
           />
         </Field>
-        <Field label="Longitude" hint="Manual for now">
+        <Field label="Longitude">
           <Input
             type="number"
             step="0.0001"

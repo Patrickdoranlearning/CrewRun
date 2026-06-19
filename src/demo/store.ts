@@ -4,11 +4,11 @@
 // It is intentionally framework-free (no React) so the api/* hooks can call
 // into it the same way they'd call Supabase.
 
-import type { Crew, Customer, Site, SiteZone, Visit } from '../lib/types';
+import type { Crew, Customer, Site, SiteZone, Visit, ZoneType } from '../lib/types';
 
-// Bumped to v2 for the Wave-1 expansion (richer shape + more reference data).
-// Old v1 localStorage won't collide.
-const STORAGE_KEY = 'crewrun.demo.v2';
+// Bumped to v3 for Wave 2 (drawn zones now persist alongside visits).
+// Old v1/v2 localStorage won't collide.
+const STORAGE_KEY = 'crewrun.demo.v3';
 
 export interface DemoData {
   crews: Crew[];
@@ -219,7 +219,21 @@ export function seedData(): DemoData {
     },
   ];
 
-  // One sample zone so the SiteZone shape is exercised (Wave 2 adds drawing).
+  // Sample zones so the SiteZone shape + map render look real on first load.
+  // One site (Maynooth) gets a full set (mow / no-go / feature / redline);
+  // Carton gets a mow lawn — so two sites show zones out of the box.
+  const zoneFeature = (
+    label: string,
+    type: ZoneType,
+    geometry: GeoJSON.Geometry,
+    notes: string | null = null,
+  ): string =>
+    JSON.stringify({
+      type: 'Feature',
+      properties: { label, zoneType: type, notes },
+      geometry,
+    });
+
   const site_zones: SiteZone[] = [
     {
       id: 'zone-sample-1',
@@ -227,21 +241,85 @@ export function seedData(): DemoData {
       type: 'mow',
       label: 'Main quad lawn',
       notes: 'Stripe-cut, collect clippings.',
-      geojson: JSON.stringify({
-        type: 'Feature',
-        properties: { label: 'Main quad lawn' },
-        geometry: {
-          type: 'Polygon',
-          coordinates: [
-            [
-              [-6.6014, 53.3848],
-              [-6.6004, 53.3848],
-              [-6.6004, 53.3842],
-              [-6.6014, 53.3842],
-              [-6.6014, 53.3848],
-            ],
+      geojson: zoneFeature('Main quad lawn', 'mow', {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [-6.6014, 53.3848],
+            [-6.6004, 53.3848],
+            [-6.6004, 53.3842],
+            [-6.6014, 53.3842],
+            [-6.6014, 53.3848],
           ],
-        },
+        ],
+      }),
+      created_at: NOW,
+    },
+    {
+      id: 'zone-sample-2',
+      site_id: 'site-maynooth-uni',
+      type: 'no-go',
+      label: 'Wildflower bed',
+      notes: 'Do not cut — pollinator plot, leave until September.',
+      geojson: zoneFeature('Wildflower bed', 'no-go', {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [-6.6003, 53.3847],
+            [-6.5999, 53.3847],
+            [-6.5999, 53.3844],
+            [-6.6003, 53.3844],
+            [-6.6003, 53.3847],
+          ],
+        ],
+      }),
+      created_at: NOW,
+    },
+    {
+      id: 'zone-sample-3',
+      site_id: 'site-maynooth-uni',
+      type: 'feature',
+      label: 'Side gate',
+      notes: 'Code 1942. Lock behind you.',
+      geojson: zoneFeature('Side gate', 'feature', {
+        type: 'Point',
+        coordinates: [-6.6012, 53.3843],
+      }),
+      created_at: NOW,
+    },
+    {
+      id: 'zone-sample-4',
+      site_id: 'site-maynooth-uni',
+      type: 'redline',
+      label: 'Property edge',
+      notes: 'Keep machinery this side of the line.',
+      geojson: zoneFeature('Property edge', 'redline', {
+        type: 'LineString',
+        coordinates: [
+          [-6.6015, 53.3841],
+          [-6.6004, 53.3841],
+          [-6.5998, 53.3843],
+        ],
+      }),
+      created_at: NOW,
+    },
+    {
+      id: 'zone-sample-5',
+      site_id: 'site-carton',
+      type: 'mow',
+      label: 'Front lawn',
+      notes: 'Box-cut, edges tidy for guests.',
+      geojson: zoneFeature('Front lawn', 'mow', {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [-6.5669, 53.3795],
+            [-6.5659, 53.3795],
+            [-6.5659, 53.3789],
+            [-6.5669, 53.3789],
+            [-6.5669, 53.3795],
+          ],
+        ],
       }),
       created_at: NOW,
     },
@@ -311,13 +389,16 @@ function load(): DemoData {
       return fresh;
     }
     const parsed = JSON.parse(raw) as Partial<DemoData>;
-    // Reference data (crews/customers/sites/zones) re-seeds so the demo stays
-    // meaningful as the shape evolves; only user-created visits persist.
+    // Reference data (crews/customers/sites) re-seeds so the demo stays
+    // meaningful as the shape evolves; user-created visits AND drawn zones
+    // persist (Wave 2 lets the boss draw + save zones).
     return {
       crews: fresh.crews,
       customers: fresh.customers,
       sites: fresh.sites,
-      site_zones: fresh.site_zones,
+      site_zones: Array.isArray(parsed.site_zones)
+        ? (parsed.site_zones as SiteZone[])
+        : fresh.site_zones,
       visits: Array.isArray(parsed.visits) ? (parsed.visits as Visit[]) : fresh.visits,
     };
   } catch {
@@ -330,7 +411,10 @@ function load(): DemoData {
 function save(data: DemoData): void {
   if (typeof localStorage === 'undefined') return;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ visits: data.visits }));
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ visits: data.visits, site_zones: data.site_zones }),
+    );
   } catch {
     // Storage full / unavailable — keep running with in-memory copy only.
   }

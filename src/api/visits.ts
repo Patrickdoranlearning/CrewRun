@@ -10,11 +10,13 @@ import {
   listVisitsInRange,
   markVisit,
   moveVisit,
+  optimiseRun,
   planVisit,
   reorderVisit,
 } from '../demo/api';
 import type {
   DaySummary,
+  OptimiseResult,
   PlanVisitResult,
   VisitStatus,
   VisitWithSite,
@@ -206,6 +208,26 @@ export function useChangeVisitDuration() {
     mutationFn: async (input: { visitId: string; mins: number }) => {
       if (isDemoMode()) return changeVisitDuration(input.visitId, input.mins);
       throw new Error('Edit duration is demo-only for now.');
+    },
+    onSuccess: () => invalidateBoard(qc),
+  });
+}
+
+/**
+ * Optimise a crew's run for a day (round trip from depot). Reorders the
+ * sequence and returns total drive minutes. The real path would invoke the
+ * `optimise-run` edge function; demo runs OSRM (with fallback) client-side.
+ */
+export function useOptimiseRun() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { crewId: string; date: string }): Promise<OptimiseResult> => {
+      if (isDemoMode()) return optimiseRun(input.crewId, input.date);
+      const { data, error } = await supabase.functions.invoke('optimise-run', {
+        body: { crew_id: input.crewId, date: input.date },
+      });
+      if (error) throw error;
+      return data as OptimiseResult;
     },
     onSuccess: () => invalidateBoard(qc),
   });

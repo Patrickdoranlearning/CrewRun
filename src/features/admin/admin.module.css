@@ -77,6 +77,13 @@
 .formFull {
   grid-column: 1 / -1;
 }
+.addressRow {
+  display: flex;
+  gap: 0.5rem;
+}
+.addressRow > :first-child {
+  flex: 1;
+}
 
 .colourRow {
   display: flex;

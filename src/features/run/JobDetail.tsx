@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMarkVisit, useVisit } from '../../api/visits';
+import { useZones } from '../../api/zones';
 import { Badge, Button, EmptyState, Notice, Textarea } from '../../components/ui';
+import { ZoneMap } from '../../components/map';
 import { fmtMins, longDate } from '../../lib/dates';
 import { navigateUrl } from '../../lib/navigate';
 import styles from './JobDetail.module.css';
@@ -19,6 +21,7 @@ export function JobDetail() {
   const [note, setNote] = useState('');
 
   const visit = visitQ.data;
+  const zonesQ = useZones(visit?.site_id);
 
   // Hydrate the note field once the visit loads.
   useEffect(() => {
@@ -93,13 +96,28 @@ export function JobDetail() {
         <Notice tone="info">No location set for this site yet.</Notice>
       )}
 
-      {/* Wave 2: read-only zone map embeds here. */}
-      <div className={styles.mapStub}>
-        <div className={styles.mapStubIcon}>🗺️</div>
-        <div className={styles.mapStubTitle}>Site zones</div>
-        <div className={styles.mapStubText}>
-          The read-only mow / no-go / feature map arrives in Wave 2.
-        </div>
+      {/* Read-only zone map: do the green, skip the red. */}
+      <div className={styles.mapBlock}>
+        <div className={styles.mapBlockTitle}>Site zones</div>
+        {canNavigate ? (
+          (zonesQ.data?.length ?? 0) > 0 ? (
+            <ZoneMap
+              center={[site!.lng as number, site!.lat as number]}
+              zones={zonesQ.data ?? []}
+            />
+          ) : (
+            <div className={styles.mapStub}>
+              <div className={styles.mapStubIcon}>🗺️</div>
+              <div className={styles.mapStubText}>
+                No zones drawn for this site yet — the office can add them from the planner.
+              </div>
+            </div>
+          )
+        ) : (
+          <div className={styles.mapStub}>
+            <div className={styles.mapStubText}>No map location set for this site.</div>
+          </div>
+        )}
       </div>
 
       <div className={styles.noteBlock}>
