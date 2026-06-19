@@ -15,8 +15,8 @@ if (!url || !anonKey) {
 
 /** Singleton Supabase client for the whole app. */
 export const supabase = createClient(
-  url ?? 'http://localhost:54321',
-  anonKey ?? 'placeholder-anon-key',
+  url || 'http://localhost:54321',
+  anonKey || 'placeholder-anon-key',
   {
     auth: {
       persistSession: true,
